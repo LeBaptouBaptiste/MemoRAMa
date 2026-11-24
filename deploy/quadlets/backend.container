@@ -1,0 +1,23 @@
+# Modele rendu par deploy/deploy.sh -> ~/.config/containers/systemd/{{APP_NAME}}-backend.container
+[Unit]
+Description={{APP_NAME}} API
+Requires={{APP_NAME}}-db.service
+After={{APP_NAME}}-db.service
+
+[Container]
+ContainerName={{APP_NAME}}-backend
+Image={{IMAGE_PREFIX}}-backend:{{TAG}}
+Network={{APP_NAME}}-net.network
+Environment=APP_NAME={{APP_NAME}}
+Environment="ConnectionStrings__Default=Host={{APP_NAME}}-db;Database=app;Username=app"
+Secret={{APP_NAME}}-db-password,type=env,target=Db__Password
+
+# Durcissement : aucune capability, aucune elevation de privileges
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

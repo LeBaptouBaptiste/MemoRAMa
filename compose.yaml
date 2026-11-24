@@ -1,0 +1,71 @@
+# Stack locale, meme topologie que Phobos : `docker compose up --build` (ou `podman compose up --build`)
+# Variables lues dans ./.env
+# Images epinglees par digest (tag exact en commentaire), conteneurs non-root, sans capabilities.
+name: ${APP_NAME}
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  db:
+    <<: *hardening
+    # docker.io/library/postgres:18.7-alpine3.24
+    image: docker.io/library/postgres@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    user: "70:70" # postgres : pas de phase root dans l'entrypoint
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: dev
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432" # pour `dotnet run` hors conteneurs (DB_PORT=5439 si 5432 est pris)
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    <<: *hardening
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    environment:
+      APP_NAME: ${APP_NAME}
+      ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=dev
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    <<: *hardening
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    environment:
+      ORIGIN: http://localhost:${HTTP_PORT}
+
+  proxy:
+    <<: *hardening
+    # docker.io/library/caddy:2.11.9-alpine
+    image: docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "65534:65534" # nobody ; ecoute sur 8080, aucun port privilegie
+    ports:
+      - "${HTTP_PORT}:8080"
+    environment:
+      BACKEND_HOST: backend
+      FRONTEND_HOST: frontend
+      # /config et /data appartiennent a root dans l'image
+      XDG_CONFIG_HOME: /tmp/caddy/config
+      XDG_DATA_HOME: /tmp/caddy/data
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  db-data:

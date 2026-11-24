@@ -1,0 +1,28 @@
+# Contexte de build : backend/
+# Images epinglees par digest (index multi-arch), tag exact en commentaire.
+# Digest seul dans la reference : podman/buildah refusent tag + digest ensemble.
+
+# mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24
+FROM mcr.microsoft.com/dotnet/sdk@sha256:0294f285d062afacc8b5f6d7febb0cd4ee879320e5585fa15f2f4ebf1feb9ba7 AS build
+WORKDIR /src
+# Restore d'abord : couche en cache tant que les projets ne changent pas
+COPY global.json App.slnx Directory.Build.props ./
+COPY Api/Api.csproj Api/packages.lock.json Api/
+COPY Api.Tests/Api.Tests.csproj Api.Tests/packages.lock.json Api.Tests/
+RUN dotnet restore App.slnx --locked-mode
+COPY . .
+RUN dotnet publish Api/Api.csproj -c Release -o /out --no-restore
+
+# `podman build --target test` lance les tests (utilise par la CI)
+FROM build AS test
+RUN dotnet test App.slnx -c Release --no-restore
+
+# mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24
+FROM mcr.microsoft.com/dotnet/aspnet@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930 AS runtime
+WORKDIR /app
+COPY --from=build /out .
+# Utilisateur non-root fourni par l'image (APP_UID=1654)
+USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Api.dll"]

@@ -1,0 +1,9 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/

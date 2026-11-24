@@ -1,0 +1,30 @@
+# Modele rendu par deploy/deploy.sh -> ~/.config/containers/systemd/{{APP_NAME}}-proxy.container
+# Point d'entree local unique : le proxy existant de Phobos envoie le domaine vers 127.0.0.1:{{HTTP_PORT}}.
+[Unit]
+Description={{APP_NAME}} internal reverse proxy
+Wants={{APP_NAME}}-backend.service {{APP_NAME}}-frontend.service
+After={{APP_NAME}}-backend.service {{APP_NAME}}-frontend.service
+
+[Container]
+ContainerName={{APP_NAME}}-proxy
+# docker.io/library/caddy:2.11.9-alpine (digest seul : podman refuse tag + digest)
+Image=docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# nobody ; ecoute sur 8080, aucun port privilegie
+User=65534
+Group=65534
+Network={{APP_NAME}}-net.network
+PublishPort=127.0.0.1:{{HTTP_PORT}}:8080
+Environment=BACKEND_HOST={{APP_NAME}}-backend FRONTEND_HOST={{APP_NAME}}-frontend
+# /config et /data appartiennent a root dans l'image
+Environment=XDG_CONFIG_HOME=/tmp/caddy/config XDG_DATA_HOME=/tmp/caddy/data
+Volume=%h/.config/{{APP_NAME}}/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+
+# Durcissement : aucune capability, aucune elevation de privileges
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

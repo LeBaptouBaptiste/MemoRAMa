@@ -1,0 +1,3 @@
+# Modele rendu par deploy/deploy.sh -> ~/.config/containers/systemd/{{APP_NAME}}-net.network
+[Network]
+NetworkName={{APP_NAME}}

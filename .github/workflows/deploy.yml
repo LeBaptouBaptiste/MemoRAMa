@@ -1,0 +1,60 @@
+name: Deploy
+
+# Merge d'une PR dev -> main (deja passee par ci.yml) : build sur Phobos, push GHCR, deploiement.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Un deploiement a la fois : un push plus recent attend au lieu d'annuler celui en cours.
+concurrency:
+  group: deploy-phobos
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write # push sur GHCR avec GITHUB_TOKEN
+
+jobs:
+  build-test-deploy:
+    # Runner auto-heberge sur Phobos (voir deploy/bootstrap-phobos.sh) : build et deploiement en local.
+    runs-on: [self-hosted, phobos]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Load app config (.env)
+        run: |
+          set -a; . ./.env; set +a
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "APP_NAME=$APP_NAME"
+            echo "IMAGE_PREFIX=ghcr.io/$owner/$APP_NAME"
+            echo "TAG=${GITHUB_SHA::12}"
+            echo "SOURCE_LABEL=org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          } >> "$GITHUB_ENV"
+
+      - name: Test backend
+        run: podman build --target test backend
+
+      - name: Test frontend
+        run: podman build --target test frontend
+
+      - name: Build images
+        run: |
+          for svc in backend frontend; do
+            # Tag = SHA du commit, jamais de tag mobile (latest...)
+            podman build --label "$SOURCE_LABEL" -t "$IMAGE_PREFIX-$svc:$TAG" "$svc"
+          done
+
+      - name: Push images to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for svc in backend frontend; do
+            podman push "$IMAGE_PREFIX-$svc:$TAG"
+          done
+
+      - name: Deploy (quadlets)
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }} # facultatif, lu au premier deploiement seulement
+        run: bash deploy/deploy.sh "$IMAGE_PREFIX" "$TAG"
