@@ -1,0 +1,5 @@
+# Donnees PostgreSQL. Appartient a l'utilisateur postgres de l'image (uid 70) : le conteneur tourne sans root.
+[Volume]
+VolumeName=itherys-app-db
+User=70
+Group=70

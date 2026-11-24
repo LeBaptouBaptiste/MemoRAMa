@@ -1,13 +1,16 @@
 using Api;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// APP_NAME vient du .env racine (compose) ou du quadlet (prod).
+// APP_NAME vient de compose.yaml (local) ou de deploy/quadlet/itherys-app.env (prod).
 var appName = builder.Configuration["APP_NAME"] ?? "app";
 
-builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(BuildConnectionString(builder.Configuration)));
+// Prod : secret podman itherys-app-connection-string (ConnectionStrings__Default).
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("db");
 builder.Services.AddProblemDetails();
 
@@ -31,17 +34,6 @@ api.MapGet("/hello", async (AppDbContext db) =>
 });
 
 app.Run();
-
-// Le mot de passe arrive a part (Db__Password, alimente par un secret podman en prod)
-// pour ne jamais figurer dans la chaine de connexion versionnee.
-static string BuildConnectionString(IConfiguration config)
-{
-    var csb = new NpgsqlConnectionStringBuilder(config.GetConnectionString("Default")
-        ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured."));
-    if (config["Db:Password"] is { Length: > 0 } password)
-        csb.Password = password;
-    return csb.ConnectionString;
-}
 
 // Migrations EF au demarrage ; on reessaie tant que le conteneur Postgres demarre.
 static async Task MigrateAsync(WebApplication app)

@@ -8,7 +8,7 @@ Participation de l'équipe **Itherys** (Baptiste, seul) à la **Nuit de l'info 2
 
 - **Contrainte n°1 : le temps.** Seul, une nuit. Chaque choix privilégie ce qui se livre vite et se démontre : une feature finie et déployée vaut mieux que trois à moitié faites.
 - **Licence** : **AGPL-3.0-only** (`LICENSE`, texte officiel de la FSF). Les dépendances doivent être libres **et** compatibles AGPL-3.0.
-- **Nom de l'app** : provisoire (`itherys-app`), choisi après l'annonce du sujet. Il vit **uniquement** dans `.env` (`APP_NAME`) ; tout le reste en dérive (voir README, « Renommer l'app »).
+- **Nom de l'app** : provisoire (`itherys-app`), choisi après l'annonce du sujet. Il préfixe les fichiers et ressources de `deploy/quadlet/`, les images, le workflow de déploiement et `compose.yaml` ; `scripts/rename-app.sh <nom>` le change partout (voir README, « Renommer l'app »). Le domaine public sera choisi avec le nom.
 - **État** : squelette en place (API `/health` + `/api/hello`, front qui l'appelle, CI/CD vers Phobos). Le sujet n'est pas encore connu.
 
 ### Sujet (à remplir à 16h)
@@ -26,11 +26,11 @@ Branche de prod : `main`. Branche de travail : `dev`. **Chaque PR `dev` → `mai
 | Backend | ASP.NET Core (.NET 11 STS, C# 15), Minimal APIs, un seul projet `Api` |
 | Base de données | PostgreSQL 18, EF Core + Npgsql, migrations EF appliquées **au démarrage de l'API** |
 | Front | SvelteKit 3 (Svelte 5, runes) + TypeScript, `adapter-node` (SSR possible) |
-| Proxy interne | Caddy : `/api/*` et `/health` → API, le reste → front (même origine, pas de CORS) |
 | Tests | xUnit + `WebApplicationFactory` (EF InMemory) côté .NET, Vitest + `svelte-check` côté front |
 | CI (PR) | GitHub Actions, runners hébergés : tests, images, Trivy vulnérabilités (HIGH/CRITICAL) et licences (libres uniquement) |
-| CD (merge) | GitHub Actions sur un runner auto-hébergé sur Phobos → images podman → GHCR → quadlets rootless |
-| Exposition | Proxy existant de Phobos (TLS) → `127.0.0.1:${HTTP_PORT}` (Caddy interne) |
+| CD (merge) | GitHub Actions : images sur GHCR (tag SHA), puis runner auto-hébergé sur Phobos → `sudo itherys-app-deploy` |
+| Prod | Phobos : Debian 13, Podman 5.4 en root, Quadlet (`/etc/containers/systemd/`) |
+| Exposition | NPM (`proxyweb_app`, TLS) : `/` → web `:3000`, `/api` et `/health` → API `:8080` (même origine, pas de CORS) |
 
 Versions épinglées : `backend/global.json`, versions exactes dans les `.csproj`, `frontend/package-lock.json`. Ne jamais deviner un numéro de version : vérifier la dernière stable compatible (paquets EF/ASP.NET en 11.x, alignés sur le runtime).
 
@@ -39,8 +39,8 @@ Versions épinglées : `backend/global.json`, versions exactes dans les `.csproj
 ## Commands
 
 ```bash
-# Stack complète (même topologie que Phobos)
-docker compose up --build              # http://localhost:8080 ; DB_PORT=5439 si 5432 est pris
+# Base + API (http://localhost:5080) ; DB_PORT=5439 si 5432 est pris
+docker compose up --build
 
 # Dev à chaud
 docker compose up -d db
@@ -85,8 +85,8 @@ Toutes ces commandes fonctionnent. Dès qu'une commande réelle diffère, mettre
 ```
 NuitInfo2026/
 |-- CLAUDE.md, README.md
-|-- .env                       # config centrale versionnée, SANS secret : APP_NAME, HTTP_PORT, PUBLIC_URL
-|-- compose.yaml               # stack locale (db, backend, frontend, proxy)
+|-- compose.yaml               # local : db + api (le front tourne en `npm run dev`)
+|-- scripts/rename-app.sh      # renomme l'app dans tout le dépôt
 |-- backend/
 |  |-- global.json, App.slnx, Directory.Build.props, dotnet-tools.json, Containerfile (cibles build / test / runtime)
 |  |-- */packages.lock.json   # versionnés, restore --locked-mode (CI, image) ; lus par le scan de licences
@@ -99,21 +99,18 @@ NuitInfo2026/
 |     |-- routes/              # pages
 |     `-- lib/                 # api.ts (client HTTP unique), logique pure + *.test.ts à côté
 |-- deploy/
-|  |-- Caddyfile               # partagé par compose et Phobos
-|  |-- quadlets/               # modèles {{APP_NAME}} {{IMAGE_PREFIX}} {{TAG}} {{HTTP_PORT}} {{PUBLIC_URL}}
-|  |-- deploy.sh               # rendu des quadlets, secret DB, daemon-reload + restart, smoke test
-|  `-- bootstrap-phobos.sh     # préparation unique de Phobos (utilisateur, podman, linger, runner)
+|  `-- quadlet/                # unités Quadlet + itherys-app.env, create-secrets.sh, deploy.sh, README (installation)
 `-- .github/
    |-- workflows/ci.yml        # PR vers main : tests, images, Trivy vulnérabilités + licences
-   |-- workflows/deploy.yml    # push sur main (merge) : build sur Phobos, GHCR, déploiement
+   |-- workflows/deploy.yml    # push sur main (merge) : tests, images GHCR, déploiement sur Phobos
    `-- trivy-licenses.yaml     # liste blanche des licences libres acceptées
 ```
 
-**Flux** : navigateur → proxy de Phobos (TLS) → Caddy interne → front (`:3000`) ou API (`:8080`) → Postgres. Le front appelle l'API en **même origine** (`/api/...`) depuis le navigateur ; un `load` côté serveur SvelteKit ne peut pas utiliser une URL relative vers `/api` (il tomberait sur le front lui-même).
+**Flux** : navigateur → NPM (TLS) → front (`itherys-app-web:3000`) ou API (`172.22.200.11:8080`, IP fixe sur `proxyweb`) → Postgres (réseau interne `itherys-app`). En local, le proxy de Vite joue le rôle de NPM. Le front appelle l'API en **même origine** (`/api/...`) depuis le navigateur ; un `load` côté serveur SvelteKit ne peut pas utiliser une URL relative vers `/api` (il tomberait sur le front lui-même).
 
 **CI** (`ci.yml`, chaque PR vers `main`, runners GitHub) : job `build` (tests en `--target test`, images, scan Trivy des vulnérabilités des deux images) et job `licenses` (restore NuGet + `npm ci`, scan Trivy des licences) en parallèle.
 
-**Déploiement** (`deploy.yml`) : merge sur `main` → `podman build --target test` (back puis front) → images taguées `<sha12>` (jamais `latest`) → push GHCR → `deploy/deploy.sh` (images locales, pas de pull). Le runner tourne sous l'utilisateur non-root `itherys`, quadlets en mode user (`~/.config/containers/systemd/`). Le mot de passe Postgres est un secret podman `<APP_NAME>-db-password`, créé une fois (secret GitHub `DB_PASSWORD` facultatif, sinon aléatoire).
+**Déploiement** (`deploy.yml`) : merge sur `main` → tests (`--target test`) → images `ghcr.io/lebaptoubaptiste/itherys-app-api|web:<sha>` → job sur le runner `phobos-itherys-app` (utilisateur sans droits, sudoers limité à `itherys-app-deploy`) → pull `:<sha>`, retag local `:latest`, `systemctl restart` API + web, retour aux anciennes images si un healthcheck échoue. Secrets Podman `itherys-app-db-password` et `itherys-app-connection-string`, créés une fois par `create-secrets.sh`. Installation : `deploy/quadlet/README.md`.
 
 ## Conventions
 
@@ -129,14 +126,12 @@ NuitInfo2026/
 
 | Variable | Où | Rôle |
 |---|---|---|
-| `APP_NAME`, `HTTP_PORT`, `PUBLIC_URL` | `.env` | Nom de l'app, port local du Caddy interne, URL publique (ORIGIN de SvelteKit) |
+| `APP_NAME`, `ASPNETCORE_ENVIRONMENT` | compose / `itherys-app.env` | Nom affiché par l'API, environnement |
 | `DB_PORT` | shell (local) | Port hôte de Postgres en compose (défaut 5432) |
-| `ConnectionStrings__Default` | compose / quadlet | Connexion Postgres (sans mot de passe en prod) |
-| `Db__Password` | secret podman (prod) | Mot de passe Postgres, ajouté à la connexion par `BuildConnectionString` |
-| `ORIGIN` | compose / quadlet | Origine publique pour SvelteKit (`adapter-node`, CSRF des form actions) |
-| `DB_PASSWORD` | secret GitHub (facultatif) | Mot de passe Postgres au **premier** déploiement seulement |
+| `ConnectionStrings__Default` | compose / secret Podman `itherys-app-connection-string` | Connexion Postgres |
+| `ORIGIN` | `itherys-app.env` | URL publique pour SvelteKit (`adapter-node`, CSRF des form actions) |
 
-- **Versionnés** : `.env` (aucun secret), `appsettings.Development.json` (mot de passe `dev` de la base locale uniquement).
+- **Versionnés** : `itherys-app.env` (aucun secret), `appsettings.Development.json` (mot de passe `dev` de la base locale uniquement).
 - **Jamais committés** : vrai mot de passe, token, clé. Les secrets de prod passent par les secrets GitHub et podman.
 
 ---
@@ -274,11 +269,11 @@ Un sub-agent (`Agent` tool) tourne dans **son propre contexte** et ne renvoie qu
 - Committer/pusher au-delà de ce qu'autorise « Workflow Git »
 - Écrire de la syntaxe Svelte 4 (`export let`, `$:`, `on:click`)
 - Éditer une migration EF déjà appliquée en prod
-- Mettre le nom de l'app en dur ailleurs que dans `.env`
+- Mettre le nom de l'app en dur dans le code C# / TS (l'API lit `APP_NAME`)
 - Pousser directement sur `main`, ou merger une PR dont la CI est rouge (dépôt privé sur GitHub Free : aucune protection de branche, la CI est le seul garde-fou)
 - Ajouter une licence à la liste blanche sans avoir vérifié qu'elle est libre **et** compatible AGPL-3.0 (liste de la FSF), ou une CVE à `.trivyignore` sans justification
-- Référencer une image par un tag mobile (`latest`, `24-alpine`...) ou sans digest `sha256`, n'importe où (Containerfile, compose, quadlet, CI)
-- Faire tourner un conteneur en root, lui rendre une capability ou retirer `no-new-privileges`
+- Référencer une image tierce par un tag mobile (`latest`, `24-alpine`...) ou sans digest `sha256`, n'importe où (Containerfile, compose, quadlet, CI)
+- Faire tourner un conteneur en root, lui rendre une capability, retirer `ReadOnly` ou `no-new-privileges` (seule exception : PostgreSQL sur Phobos, voir « Déploiement »)
 - Utiliser une dépendance sous licence non libre (propriétaire, non commerciale, « source available » : BUSL, SSPL, Commons Clause...) ou incompatible avec l'AGPL-3.0
 - Copier du code d'un autre projet sans vérifier que sa licence est compatible AGPL-3.0 (snippets de blog ou de Stack Overflow compris : ils sont sous CC BY-SA, compatible seulement de façon indirecte, via la GPLv3, avec des obligations d'attribution ; s'inspirer, réécrire)
 
@@ -339,22 +334,22 @@ Tests d'intégration de l'API (`Api.Tests`, `ApiFactory`) pour chaque endpoint q
 
 - **Images épinglées par digest, toujours** : chaque image tierce (`FROM`, `image:` de compose, `Image=` des quadlets, Trivy) est référencée par le `sha256` de son **index multi-arch**, jamais par un tag mobile (`latest`, `24-alpine`, `2`...). Le tag **exact** (`node:24.22.3-alpine3.24`) est noté en commentaire juste au-dessus. Référence en **digest seul** (`image@sha256:...`) : podman/buildah refusent tag + digest ensemble. Pas de ligne `# syntax=` dans les Containerfile (elle tire un frontend BuildKit par tag). Une image utilisée deux fois dans un Containerfile passe par un `ARG` (`NODE_IMAGE`).
 - **Mettre à jour une image** (CVE corrigée, nouvelle version) : choisir le nouveau tag exact, relever son digest (`docker buildx imagetools inspect <image:tag>`), remplacer digest **et** commentaire partout où l'image apparaît (`grep -rn "<ancien digest>"`), puis relancer tests et scan.
-- **Images de l'app** : taguées avec le SHA du commit, jamais `latest`.
-- **Conteneurs non-root, sans privilèges** : chaque conteneur tourne avec un utilisateur non-root, fixé dans l'image (`USER`) ou forcé au lancement (`user:` / `User=`) : API `$APP_UID` (1654), front `node` (1000), Postgres `70:70` (pas de phase root dans l'entrypoint), Caddy `65534:65534` (nobody, écoute sur 8080, `XDG_*` dans `/tmp`). Tous avec `no-new-privileges` et `cap_drop: ALL` (compose : ancre `x-hardening` ; quadlets : `NoNewPrivileges=true`, `DropCapability=ALL`). Un nouveau service suit la même règle ; un service qui ne démarre pas sans root se remplace, il ne passe pas en root.
+- **Images de l'app** : publiées sur GHCR avec le seul tag SHA du commit. `:latest` n'existe que sur Phobos, posé par `itherys-app-deploy` sur l'image du commit déployé ; les quadlets le référencent, il n'est jamais tiré.
+- **Conteneurs non-root, sans privilèges** : chaque conteneur tourne avec un utilisateur non-root, fixé dans l'image (`USER`) ou forcé au lancement (`user:` / `User=`) : API `$APP_UID` (1654), front `node` (1000), Postgres `70:70` (pas de phase root dans l'entrypoint). Tous avec `cap_drop: ALL` et `no-new-privileges` (compose : ancre `x-hardening` ; quadlets : `DropCapability=ALL`, `NoNewPrivileges=true`, plus `ReadOnly=true`). **Exception** : PostgreSQL sur Phobos n'a pas `NoNewPrivileges` (sur Debian 13, il bloque les signaux entre ses processus et le démarrage reste suspendu). Un nouveau service suit la même règle ; un service qui ne démarre pas sans root se remplace, il ne passe pas en root.
 - **Images** : multi-stage, image finale minimale (Alpine). Les tests sont une cible de build (`--target test`), pas une étape à part. L'image du front n'embarque ni npm, ni corepack, ni yarn (inutiles à l'exécution, et source des CVE de l'image de base).
 - **Scan des vulnérabilités** (CI) : bloquant sur HIGH et CRITICAL **corrigeables** (`--ignore-unfixed`). Corriger d'abord (mise à jour du paquet ou de l'image de base, retrait de ce qui ne sert pas) ; en dernier recours, une ligne dans `.trivyignore` à la racine avec un commentaire qui justifie et une date de réexamen.
 - **Scan des licences** (CI) : dépendances NuGet (via `packages.lock.json` + `.nuspec` restaurés) et npm **dev comprises** (avec SvelteKit tout est en `devDependencies`, mais une partie est embarquée dans le bundle). Toute licence hors de la liste blanche, ou non reconnue, fait échouer la PR.
 - **Nouvelle dépendance NuGet** : `dotnet add package` met à jour `packages.lock.json`, à committer avec le `.csproj` (la CI et l'image restaurent en `--locked-mode`).
-- **Phobos** : podman rootless, quadlets en mode user, utilisateur `itherys` avec *linger*. Le runner GitHub y tourne en service systemd user (`github-runner.service`).
-- **Quadlets** : modifier les **modèles** dans `deploy/quadlets/`, jamais les fichiers générés sur Phobos. Un nouveau placeholder s'ajoute dans le `sed` de `deploy/deploy.sh`.
-- **Un nouveau service** (cache, worker...) : un modèle `.container` sur le réseau `{{APP_NAME}}-net.network`, le même service dans `compose.yaml`, et son unité dans le `restart` de `deploy.sh`.
-- **Secrets** : secrets podman créés par `deploy.sh` (jamais dans un `.container` versionné), injectés par `Secret=...,type=env,target=...`.
+- **Phobos** : Podman 5.4 en root, unités dans `/etc/containers/systemd/` (`WantedBy=multi-user.target`), chaque service avec healthcheck et `Notify=healthy`. Pas de reverse proxy à nous : NPM route (voir `deploy/quadlet/README.md`). Le runner GitHub tourne sous `runner-itherys-app`, qui ne peut lancer en root que `itherys-app-deploy`.
+- **Quadlets** : modifier les fichiers de `deploy/quadlet/` puis les réinstaller sur Phobos (étapes du README), jamais les éditer sur place. `deploy.sh` modifié = réinstaller `/usr/local/sbin/itherys-app-deploy`.
+- **Un nouveau service** (cache, worker...) : un `.container` sur `itherys-app.network`, le même service dans `compose.yaml` si utile en local, et son unité dans `SERVICES` de `deploy.sh` s'il utilise une image de l'app.
+- **Secrets** : secrets Podman créés par `create-secrets.sh` (rejouable, n'écrase jamais), injectés par `Secret=...` ; jamais dans un fichier versionné.
 
 ### Pièges Windows / PowerShell
 
 - **Scripts `.ps1` : encodage UTF-8 avec BOM obligatoire.** Windows PowerShell 5.1 lit un `.ps1` sans BOM en ANSI : les accents deviennent du mojibake et cassent le parsing.
 - **Ne jamais faire un remplacement de masse avec `Get-Content` / `Set-Content`.** Ils lisent l'UTF-8 sans BOM comme de l'ANSI et réécrivent le mojibake en dur. Utiliser l'outil d'édition, ou `[System.IO.File]::ReadAllText` / `WriteAllText` en UTF-8 explicite. Détection : `Select-String -Pattern 'Ã.|â€'`.
-- **Fins de ligne** : `.gitattributes` force LF pour les scripts shell, les quadlets, le Caddyfile et `.env`. Ils doivent arriver en LF sur Phobos.
+- **Fins de ligne** : `.gitattributes` force LF pour les scripts shell et tout `deploy/quadlet/`. Ils doivent arriver en LF sur Phobos.
 - **Git Bash convertit les chemins** commençant par `/` passés à `docker run` : préfixer par `MSYS_NO_PATHCONV=1`.
 - **Ports locaux déjà pris** par d'autres projets (5432, 5433) : `DB_PORT=5439 docker compose up`.
 

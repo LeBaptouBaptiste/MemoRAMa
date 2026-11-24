@@ -1,3 +1,0 @@
-# Modele rendu par deploy/deploy.sh -> ~/.config/containers/systemd/{{APP_NAME}}-db.volume
-[Volume]
-VolumeName={{APP_NAME}}-db-data

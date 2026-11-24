@@ -1,7 +1,7 @@
-# Stack locale, meme topologie que Phobos : `docker compose up --build` (ou `podman compose up --build`)
-# Variables lues dans ./.env
+# Base et API locales : `docker compose up --build` (ou `podman compose up --build`), API sur http://localhost:5080.
+# Le front tourne a part (`npm run dev` dans frontend/) : Vite proxifie /api vers :5080, comme NPM sur Phobos.
 # Images epinglees par digest (tag exact en commentaire), conteneurs non-root, sans capabilities.
-name: ${APP_NAME}
+name: itherys-app
 
 x-hardening: &hardening
   security_opt:
@@ -28,44 +28,19 @@ services:
       interval: 3s
       retries: 20
 
-  backend:
+  api:
     <<: *hardening
     build:
       context: ./backend
       dockerfile: Containerfile
     environment:
-      APP_NAME: ${APP_NAME}
+      APP_NAME: itherys-app
       ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=dev
+    ports:
+      - "127.0.0.1:5080:8080" # meme port que `dotnet watch` : le proxy de Vite marche avec l'un ou l'autre
     depends_on:
       db:
         condition: service_healthy
-
-  frontend:
-    <<: *hardening
-    build:
-      context: ./frontend
-      dockerfile: Containerfile
-    environment:
-      ORIGIN: http://localhost:${HTTP_PORT}
-
-  proxy:
-    <<: *hardening
-    # docker.io/library/caddy:2.11.9-alpine
-    image: docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    user: "65534:65534" # nobody ; ecoute sur 8080, aucun port privilegie
-    ports:
-      - "${HTTP_PORT}:8080"
-    environment:
-      BACKEND_HOST: backend
-      FRONTEND_HOST: frontend
-      # /config et /data appartiennent a root dans l'image
-      XDG_CONFIG_HOME: /tmp/caddy/config
-      XDG_DATA_HOME: /tmp/caddy/data
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on:
-      - backend
-      - frontend
 
 volumes:
   db-data:

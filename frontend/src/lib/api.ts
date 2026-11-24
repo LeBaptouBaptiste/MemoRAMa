@@ -1,5 +1,5 @@
 // Appels en meme origine : le reverse proxy envoie /api/* vers l'API
-// (Caddy en compose et en prod, proxy de Vite avec `npm run dev`).
+// (NPM sur Phobos, proxy de Vite avec `npm run dev`).
 
 export type Hello = { message: string; visits: number };
 

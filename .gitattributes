@@ -2,8 +2,4 @@
 * text=auto
 # Executes ou lus sous Linux (Phobos, conteneurs) : toujours LF
 *.sh text eol=lf
-*.container text eol=lf
-*.network text eol=lf
-*.volume text eol=lf
-Caddyfile text eol=lf
-.env text eol=lf
+deploy/quadlet/* text eol=lf
