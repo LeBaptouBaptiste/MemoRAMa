@@ -1,9 +1,9 @@
 # itherys-app — Nuit de l'info 2026 (équipe Itherys)
 
-Squelette prêt à déployer : **ASP.NET Core 10** (API minimale + EF Core/PostgreSQL) · **SvelteKit** (TS) · **Caddy** en proxy interne · **podman quadlets** sur phobos · **GitHub Actions** sur un runner auto-hébergé.
+Squelette prêt à déployer : **ASP.NET Core 11** (C# 15) (API minimale + EF Core/PostgreSQL) · **SvelteKit** (TS) · **Caddy** en proxy interne · **podman quadlets** sur phobos · **GitHub Actions** sur un runner auto-hébergé.
 
 ```
-backend/                 API (.NET 10) + tests xUnit, Containerfile multi-stage (cible `test`)
+backend/                 API (.NET 11, C# 15) + tests xUnit, Containerfile multi-stage (cible `test`)
 frontend/                SvelteKit + adapter-node + vitest, Containerfile multi-stage (cible `test`)
 deploy/Caddyfile         proxy interne : /api/* et /health -> API, le reste -> front
 deploy/quadlets/         modèles .container/.network/.volume ({{APP_NAME}}, {{TAG}}… remplis au déploiement)

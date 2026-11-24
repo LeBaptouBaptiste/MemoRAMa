@@ -23,7 +23,7 @@ Branche de prod : `main`. Branche de travail : `dev`. **Chaque PR `dev` → `mai
 
 | Couche | Technologie |
 |---|---|
-| Backend | ASP.NET Core (.NET 10 LTS, C#), Minimal APIs, un seul projet `Api` |
+| Backend | ASP.NET Core (.NET 11 STS, C# 15), Minimal APIs, un seul projet `Api` |
 | Base de données | PostgreSQL 18, EF Core + Npgsql, migrations EF appliquées **au démarrage de l'API** |
 | Front | SvelteKit 3 (Svelte 5, runes) + TypeScript, `adapter-node` (SSR possible) |
 | Proxy interne | Caddy : `/api/*` et `/health` → API, le reste → front (même origine, pas de CORS) |
@@ -32,7 +32,9 @@ Branche de prod : `main`. Branche de travail : `dev`. **Chaque PR `dev` → `mai
 | CD (merge) | GitHub Actions sur un runner auto-hébergé sur Phobos → images podman → GHCR → quadlets rootless |
 | Exposition | Proxy existant de Phobos (TLS) → `127.0.0.1:${HTTP_PORT}` (Caddy interne) |
 
-Versions épinglées : `backend/global.json`, versions exactes dans les `.csproj`, `frontend/package-lock.json`. Ne jamais deviner un numéro de version : vérifier la dernière stable compatible (.NET 10 pour les paquets EF/ASP.NET, pas 11).
+Versions épinglées : `backend/global.json`, versions exactes dans les `.csproj`, `frontend/package-lock.json`. Ne jamais deviner un numéro de version : vérifier la dernière stable compatible (paquets EF/ASP.NET en 11.x, alignés sur le runtime).
+
+**.NET 11 (choix du 24 nov.)** : STS mais supporté jusqu'au 14 nov. 2028, comme .NET 10 LTS. Versions `.0` toutes récentes (11.0.0 sorti le 10 nov., EF Core et Npgsql 11.0.0 compris) : sur un comportement inattendu du framework ou d'EF, penser à un bug de jeunesse (issues GitHub, notes de version) avant de tordre notre code. Retour à .NET 10 possible en un commit (`global.json`, TFM, paquets, `dotnet-ef`, lock files, digests des images). Avant d'utiliser une nouveauté de C# 15 ou .NET 11, vérifier sa syntaxe et son statut (stable ou preview) dans la doc officielle plutôt que de mémoire.
 
 ## Commands
 
