@@ -1,5 +1,0 @@
-# Reseau prive de l'API et de PostgreSQL. Internal : aucune sortie vers l'exterieur, et NPM ne le voit pas.
-# L'API rejoint aussi le reseau proxyweb, celui de NPM.
-[Network]
-NetworkName=itherys-app
-Internal=true
