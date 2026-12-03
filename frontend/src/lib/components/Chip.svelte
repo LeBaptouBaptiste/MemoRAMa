@@ -1,68 +1,80 @@
 <script lang="ts">
 	import { formatAddress } from '#lib/address.ts';
 	import type { CellDetail } from '#lib/api.ts';
-	import { ERA_LABELS, ROOM_LABELS, ZONE_LABELS } from '#lib/labels.ts';
+	import Decode from '#lib/components/Decode.svelte';
+	import { ERA_LABELS, ROOM_LABELS } from '#lib/labels.ts';
+	import { SIGNAL_MS } from '#lib/motion.ts';
+	import { cellIntro, timeFromNow } from '#lib/narration.ts';
 
 	type Props = { address: number; cell: CellDetail | null };
 
 	let { address, cell }: Props = $props();
 
+	const currentYear = new Date().getUTCFullYear();
+	const EMPTY_TITLE = 'Case libre';
+
 	// Brochage de la puce : chaque patte porte une information de la fiche
 	const pins = $derived(
 		cell
 			? [
-					{ name: 'Année', value: String(cell.year) },
+					{ name: 'Année', value: `${cell.year}, ${timeFromNow(cell.year, currentYear)}` },
 					{ name: 'Salle', value: ROOM_LABELS[cell.room] },
 					{ name: 'Nature', value: ERA_LABELS[cell.era] },
-					{ name: 'Zone', value: ZONE_LABELS[cell.zone] }
+					{ name: 'Zone', value: cell.zone === 'rom' ? 'Collection permanente' : 'Exposition temporaire' }
 				]
 			: []
 	);
 </script>
 
-<article class="sheet" aria-labelledby="sheet-title">
-	<div class="heading">
-		<p class="address" aria-label="Adresse {formatAddress(address)}">{formatAddress(address)}</p>
-		<h2 id="sheet-title">{cell ? cell.title : 'Case libre'}</h2>
-	</div>
+<article class="sheet" aria-labelledby="sheet-title" style:--signal-ms="{SIGNAL_MS}ms">
+	<p class="address"><Decode text={formatAddress(address)} delay={SIGNAL_MS} /></p>
+	<h2 id="sheet-title"><Decode text={cell?.title ?? EMPTY_TITLE} delay={SIGNAL_MS} duration={700} /></h2>
 
-	{#if cell}
-		<p class="summary">{cell.summary}</p>
-		<dl class="pinout">
-			<div class="package" aria-hidden="true"></div>
-			{#each pins as pin, index (pin.name)}
-				<div class="pin-row" style:--row={index}>
-					<dt><span class="pin-number" aria-hidden="true">{index + 1}</span>{pin.name}</dt>
-					<dd>{pin.value}</dd>
-				</div>
-			{/each}
-		</dl>
-	{:else}
-		<p class="summary">
-			Aucune invention à cette adresse pour l'instant. Passez à la case suivante, tirez-en une au hasard,
-			ou allouez-la à votre propre réussite.
-		</p>
-	{/if}
+	{#key address}
+		<div class="body">
+			{#if cell}
+				<p class="intro">{cellIntro(cell.year, currentYear)}</p>
+				<p class="summary">{cell.summary}</p>
+			{:else}
+				<p class="summary">
+					Personne n'a encore rien rangé ici. Cette case attend une invention, et pourquoi pas la
+					vôtre.
+				</p>
+			{/if}
+		</div>
+
+		{#if cell}
+			<dl class="pinout">
+				<div class="package" aria-hidden="true"></div>
+				{#each pins as pin, index (pin.name)}
+					<div class="pin-row" style:--row={index}>
+						<dt><span class="pin-number" aria-hidden="true">{index + 1}</span>{pin.name}</dt>
+						<dd>{pin.value}</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
+	{/key}
 </article>
 
 <style>
 	.sheet {
 		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 1fr);
+		grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr);
 		grid-template-areas:
-			'heading heading'
-			'summary pinout';
-		gap: 2rem 3rem;
-	}
-
-	.heading {
-		grid-area: heading;
+			'address address'
+			'title title'
+			'body pinout';
+		align-content: center;
+		column-gap: 3rem;
+		height: 100%;
 	}
 
 	.address {
+		grid-area: address;
 		margin: 0;
 		font-family: var(--display);
-		font-size: clamp(4rem, 13vw, 9.5rem);
+		font-size: clamp(3rem, min(11vw, 15vh), 8.5rem);
 		font-weight: 800;
 		font-stretch: 112.5%;
 		line-height: 0.9;
@@ -71,29 +83,41 @@
 	}
 
 	h2 {
-		max-width: 22ch;
-		margin: 1rem 0 0;
+		grid-area: title;
+		max-width: 26ch;
+		margin: 0.6rem 0 1.4rem;
 		font-family: var(--display);
-		font-size: clamp(1.5rem, 3.2vw, 2.4rem);
+		font-size: clamp(1.3rem, min(3vw, 4vh), 2.2rem);
 		font-weight: 500;
 		font-stretch: 87.5%;
 		line-height: 1.15;
 		text-wrap: balance;
 	}
 
+	.body {
+		grid-area: body;
+		max-width: 58ch;
+		animation: arrive 0.5s var(--signal-ms) both;
+	}
+
+	.intro {
+		margin: 0 0 0.4rem;
+		color: var(--board);
+		font-weight: 700;
+	}
+
 	.summary {
-		grid-area: summary;
-		max-width: 60ch;
 		margin: 0;
-		font-size: 1.25rem;
-		line-height: 1.65;
+		font-size: clamp(1.05rem, 2.2vh, 1.25rem);
+		line-height: 1.6;
 	}
 
 	.pinout {
 		grid-area: pinout;
 		position: relative;
 		display: grid;
-		gap: 0.9rem;
+		align-content: start;
+		gap: 0.7rem;
 		margin: 0;
 		padding-left: 4.5rem;
 	}
@@ -107,6 +131,7 @@
 		width: 2.6rem;
 		border-radius: 0.25rem;
 		background: var(--ink);
+		box-shadow: 0.3rem 0.3rem 0 var(--chip-side);
 	}
 
 	.package::before {
@@ -121,15 +146,16 @@
 		background: var(--ink-soft);
 	}
 
+	/* Les pattes recoivent le courant l'une apres l'autre */
 	.pin-row {
 		position: relative;
 		display: grid;
-		grid-template-columns: 6.5rem 1fr;
+		grid-template-columns: 6rem 1fr;
 		align-items: baseline;
 		gap: 0.75rem;
+		animation: arrive 0.35s calc(var(--signal-ms) + var(--row) * 90ms) both;
 	}
 
-	/* Patte doree qui relie le boitier a l'information */
 	.pin-row::before {
 		content: '';
 		position: absolute;
@@ -139,6 +165,7 @@
 		height: 0.3rem;
 		border-radius: 0 0.15rem 0.15rem 0;
 		background: var(--gold);
+		box-shadow: 0 0 0.5rem rgb(212 167 44 / 0.7);
 	}
 
 	dt {
@@ -159,10 +186,18 @@
 		font-weight: 700;
 	}
 
+	@keyframes arrive {
+		from {
+			opacity: 0;
+			transform: translateY(0.4rem);
+		}
+	}
+
 	@media (max-width: 48rem) {
 		.sheet {
 			grid-template-columns: 1fr;
-			grid-template-areas: 'heading' 'summary' 'pinout';
+			grid-template-areas: 'address' 'title' 'body' 'pinout';
+			row-gap: 1.2rem;
 		}
 	}
 </style>
