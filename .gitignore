@@ -10,3 +10,5 @@ frontend/coverage/
 Thumbs.db
 .idea/
 .vscode/
+reports/
+*.sarif
