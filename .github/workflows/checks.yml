@@ -1,14 +1,14 @@
-name: CI
+name: Checks
 
-# Chaque PR vers main : tests, couverture, image, scan Trivy des vulnerabilites et des licences.
-# Runners heberges par GitHub : rien ne tourne sur phobos avant le merge.
+# Chaque PR vers main : qualite du code (Rust, front, couverture) et licences des dependances.
+# L'image (build, Trivy, Dockle, SBOM, GHCR) est traitee par ci.yml (template ContainerMaxxing).
 on:
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -49,25 +49,6 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
-
-  image:
-    name: Image scratch et vulnerabilites
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Image
-        run: |
-          docker build -f Containerfile -t "ci/memorama:$GITHUB_SHA" .
-          docker image inspect "ci/memorama:$GITHUB_SHA" --format 'Taille : {{.Size}} octets' >> "$GITHUB_STEP_SUMMARY"
-
-      # Bloquant sur HIGH et CRITICAL corrigeables ; exceptions justifiees dans .trivyignore
-      - name: Scan Trivy des vulnerabilites
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src \
-            "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-            --exit-code 1 "ci/memorama:$GITHUB_SHA"
 
   licenses:
     name: Licences libres
