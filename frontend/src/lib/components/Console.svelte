@@ -5,96 +5,121 @@
 	type Props = {
 		current: number;
 		occupied: readonly number[];
+		boot: string;
 		onnavigate: (address: number) => void;
 	};
 
-	let { current, occupied, onnavigate }: Props = $props();
+	let { current, occupied, boot, onnavigate }: Props = $props();
 
 	let input = $state('');
-	let output = $state(HELP_TEXT);
+	let reply = $state<string | null>(null);
+	const output = $derived(reply ?? boot);
 
 	function run(event: SubmitEvent) {
 		event.preventDefault();
 		const parsed = parseCommand(input);
 		if (!parsed.ok) {
-			output = parsed.error;
+			reply = parsed.error;
 			return;
 		}
-		if (parsed.command.op === 'HELP') {
-			output = HELP_TEXT;
-		} else {
-			const target = execute(parsed.command, current, occupied);
-			if (target === null) {
-				output = 'La barrette est vide.';
-			} else {
-				output = `${parsed.command.op} → ${formatAddress(target)}`;
-				onnavigate(target);
-			}
-		}
 		input = '';
+		if (parsed.command.op === 'HELP') {
+			reply = HELP_TEXT;
+			return;
+		}
+		const target = execute(parsed.command, current, occupied);
+		if (target === null) {
+			reply = 'La barrette est vide.';
+			return;
+		}
+		reply = `${parsed.command.op} : ${formatAddress(current)} vers ${formatAddress(target)}`;
+		onnavigate(target);
 	}
 </script>
 
-<form class="console" onsubmit={run}>
-	<label for="console-input">Console</label>
-	<div class="prompt">
-		<span aria-hidden="true">&gt;</span>
+<form class="terminal" onsubmit={run}>
+	<output id="console-output" class="log" aria-live="polite">{output}</output>
+	<div class="line">
+		<label for="console-input" class="prompt">{formatAddress(current)}&gt;</label>
 		<input
 			id="console-input"
 			bind:value={input}
 			autocomplete="off"
+			autocapitalize="characters"
 			spellcheck="false"
-			placeholder="JMP 0x1F"
+			placeholder="JMP 0x1F, INC, DEC, RND ou HELP"
 			aria-describedby="console-output"
 		/>
 		<button type="submit">Exécuter</button>
 	</div>
-	<output id="console-output" aria-live="polite">{output}</output>
 </form>
 
 <style>
-	.console {
+	.terminal {
 		display: grid;
-		gap: 0.5rem;
-		font-family: var(--mono);
+		gap: 0.6rem;
+		padding: 1.1rem 1.25rem;
+		border-radius: 0.5rem;
+		background: var(--ink);
+		color: var(--silk);
+		font-family: var(--display);
+		font-size: 0.95rem;
 	}
 
-	label {
-		font-size: 0.85rem;
-		color: var(--muted);
+	.log {
+		color: var(--paper-deep);
+		font-stretch: 87.5%;
+	}
+
+	.line {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
 	}
 
 	.prompt {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.5rem 0.75rem;
-		border-radius: 0.5rem;
-		background: var(--pcb-dark);
-		border: 1px solid var(--trace);
-		color: var(--signal);
+		color: var(--gold);
+		font-weight: 700;
 	}
 
 	input {
 		flex: 1;
 		min-width: 0;
+		padding: 0.3rem 0;
 		border: 0;
+		border-bottom: 1px solid var(--ink-soft);
 		background: transparent;
-		color: var(--text);
+		color: var(--silk);
 		font: inherit;
 		text-transform: uppercase;
 	}
 
+	input::placeholder {
+		color: var(--ink-soft);
+		text-transform: none;
+	}
+
 	input:focus-visible {
 		outline: none;
+		border-bottom-color: var(--gold);
 	}
 
-	.prompt:focus-within {
-		outline: 2px solid var(--signal);
+	button {
+		padding: 0.35rem 0.9rem;
+		border: 1px solid var(--gold);
+		border-radius: 0.3rem;
+		background: transparent;
+		color: var(--gold);
+		font: inherit;
+		cursor: pointer;
 	}
 
-	output {
-		min-height: 1.5em;
-		color: var(--muted);
+	button:hover {
+		background: var(--gold);
+		color: var(--ink);
+	}
+
+	button:focus-visible {
+		outline-color: var(--gold);
 	}
 </style>

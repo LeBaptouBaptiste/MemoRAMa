@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { execute, parseCommand, type Command } from './console';
+import { bootMessage, execute, parseCommand, type Command } from './console';
 
 describe('parseCommand', () => {
 	it('parses JMP with a hex address, case-insensitive', () => {
@@ -53,5 +53,17 @@ describe('execute', () => {
 	it('falls back to the only cell, or null on an empty module', () => {
 		expect(execute({ op: 'RND' }, 0x05, [0x05])).toBe(0x05);
 		expect(execute({ op: 'RND' }, 0x05, [])).toBeNull();
+	});
+});
+
+describe('bootMessage', () => {
+	it('counts ROM and RAM cells', () => {
+		expect(bootMessage(['rom', 'rom', 'ram'])).toBe(
+			'POST ok. 2 réussites en ROM, 1 en RAM. Tapez HELP pour les instructions.'
+		);
+	});
+
+	it('uses the singular for a single ROM cell', () => {
+		expect(bootMessage(['rom'])).toContain('1 réussite en ROM, 0 en RAM');
 	});
 });

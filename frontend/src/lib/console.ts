@@ -60,3 +60,10 @@ function pickRandom(current: number, occupied: readonly number[], random: () => 
 function fail(error: string): ParseResult {
 	return { ok: false, error };
 }
+
+/** Message d'accueil de la console, facon autotest au demarrage (POST). */
+export function bootMessage(zones: readonly ('rom' | 'ram')[]): string {
+	const rom = zones.filter((zone) => zone === 'rom').length;
+	const ram = zones.length - rom;
+	return `POST ok. ${rom} réussite${rom > 1 ? 's' : ''} en ROM, ${ram} en RAM. Tapez HELP pour les instructions.`;
+}
