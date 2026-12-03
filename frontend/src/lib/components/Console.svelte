@@ -29,10 +29,10 @@
 		}
 		const target = execute(parsed.command, current, occupied);
 		if (target === null) {
-			reply = 'La barrette est vide.';
+			reply = "Aucune invention à visiter pour l'instant.";
 			return;
 		}
-		reply = `${parsed.command.op} : ${formatAddress(current)} vers ${formatAddress(target)}`;
+		reply = `Signal envoyé de ${formatAddress(current)} à ${formatAddress(target)}.`;
 		onnavigate(target);
 	}
 </script>
@@ -47,7 +47,7 @@
 			autocomplete="off"
 			autocapitalize="characters"
 			spellcheck="false"
-			placeholder="JMP 0x1F, INC, DEC, RND ou HELP"
+			placeholder="Essayez JMP 0x01, RND ou HELP"
 			aria-describedby="console-output"
 		/>
 		<button type="submit">Exécuter</button>

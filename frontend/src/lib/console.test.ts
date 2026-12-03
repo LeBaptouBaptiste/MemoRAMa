@@ -4,7 +4,10 @@ import { bootMessage, execute, parseCommand, type Command } from './console';
 describe('parseCommand', () => {
 	it('parses JMP with a hex address, case-insensitive', () => {
 		expect(parseCommand('jmp 0x1f')).toEqual({ ok: true, command: { op: 'JMP', address: 0x1f } });
-		expect(parseCommand('  JMP   41 ')).toEqual({ ok: true, command: { op: 'JMP', address: 0x41 } });
+		expect(parseCommand('  JMP   41 ')).toEqual({
+			ok: true,
+			command: { op: 'JMP', address: 0x41 }
+		});
 	});
 
 	it.each(['INC', 'dec', 'Rnd', 'HELP'])('parses %s without operand', (input) => {
@@ -14,16 +17,28 @@ describe('parseCommand', () => {
 	it('rejects JMP without a single valid address', () => {
 		expect(parseCommand('JMP')).toMatchObject({ ok: false });
 		expect(parseCommand('JMP 1 2')).toMatchObject({ ok: false });
-		expect(parseCommand('JMP 0x100')).toEqual({ ok: false, error: 'Adresse invalide : 0x100 (0x00 à 0xFF).' });
+		expect(parseCommand('JMP 0x100')).toEqual({
+			ok: false,
+			error: "0x100 n'existe pas ici : les cases vont de 0x00 à 0xFF."
+		});
 	});
 
 	it('rejects operands on INC', () => {
-		expect(parseCommand('INC 2')).toEqual({ ok: false, error: "INC ne prend pas d'argument." });
+		expect(parseCommand('INC 2')).toEqual({
+			ok: false,
+			error: 'INC se suffit à lui-même, sans argument.'
+		});
 	});
 
 	it('rejects unknown instructions and empty input', () => {
-		expect(parseCommand('MOV 1')).toEqual({ ok: false, error: 'Instruction inconnue : MOV. Tapez HELP.' });
-		expect(parseCommand('   ')).toEqual({ ok: false, error: 'Tapez une instruction, ou HELP.' });
+		expect(parseCommand('MOV 1')).toEqual({
+			ok: false,
+			error: 'Je ne connais pas MOV. Tapez HELP pour voir ce que je sais faire.'
+		});
+		expect(parseCommand('   ')).toEqual({
+			ok: false,
+			error: 'Tapez une instruction, ou HELP si vous êtes perdu.'
+		});
 	});
 });
 
@@ -57,13 +72,15 @@ describe('execute', () => {
 });
 
 describe('bootMessage', () => {
-	it('counts ROM and RAM cells', () => {
+	it('greets with the ROM and RAM counts', () => {
 		expect(bootMessage(['rom', 'rom', 'ram'])).toBe(
-			'POST ok. 2 réussites en ROM, 1 en RAM. Tapez HELP pour les instructions.'
+			'Bonjour. 2 inventions vous attendent en ROM, 1 des visiteurs en RAM. Tapez HELP si vous êtes perdu.'
 		);
 	});
 
-	it('uses the singular for a single ROM cell', () => {
-		expect(bootMessage(['rom'])).toContain('1 réussite en ROM, 0 en RAM');
+	it('handles a single ROM cell and an empty RAM', () => {
+		expect(bootMessage(['rom'])).toContain(
+			'1 invention vous attend en ROM, la RAM attend les vôtres.'
+		);
 	});
 });

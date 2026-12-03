@@ -6,27 +6,31 @@ export type Command =
 	| { readonly op: 'INC' | 'DEC' | 'RND' | 'HELP' };
 
 export type ParseResult =
-	| { readonly ok: true; readonly command: Command }
-	| { readonly ok: false; readonly error: string };
+	{ readonly ok: true; readonly command: Command } | { readonly ok: false; readonly error: string };
 
 export const HELP_TEXT =
-	'JMP 0x1F : aller à une case · INC / DEC : case suivante / précédente · RND : case au hasard';
+	'JMP 0x1F pour sauter à une case, INC et DEC pour avancer ou reculer, RND pour vous laisser surprendre.';
 
 export function parseCommand(input: string): ParseResult {
 	const [rawOp = '', ...operands] = input.trim().split(/\s+/);
 	const op = rawOp.toUpperCase();
 
 	if (op === 'JMP') {
-		if (operands.length !== 1) return fail('JMP attend une adresse, par exemple JMP 0x1F.');
+		if (operands.length !== 1) return fail('Où voulez-vous aller ? Par exemple : JMP 0x1F.');
 		const address = parseAddress(operands[0]);
-		if (address === null) return fail(`Adresse invalide : ${operands[0]} (0x00 à 0xFF).`);
+		if (address === null)
+			return fail(`${operands[0]} n'existe pas ici : les cases vont de 0x00 à 0xFF.`);
 		return { ok: true, command: { op, address } };
 	}
 	if (op === 'INC' || op === 'DEC' || op === 'RND' || op === 'HELP') {
-		if (operands.length > 0) return fail(`${op} ne prend pas d'argument.`);
+		if (operands.length > 0) return fail(`${op} se suffit à lui-même, sans argument.`);
 		return { ok: true, command: { op } };
 	}
-	return fail(op ? `Instruction inconnue : ${op}. Tapez HELP.` : 'Tapez une instruction, ou HELP.');
+	return fail(
+		op
+			? `Je ne connais pas ${op}. Tapez HELP pour voir ce que je sais faire.`
+			: 'Tapez une instruction, ou HELP si vous êtes perdu.'
+	);
 }
 
 /** Adresse atteinte apres la commande ; null si la barrette est vide. */
@@ -50,7 +54,11 @@ export function execute(
 	}
 }
 
-function pickRandom(current: number, occupied: readonly number[], random: () => number): number | null {
+function pickRandom(
+	current: number,
+	occupied: readonly number[],
+	random: () => number
+): number | null {
 	const others = occupied.filter((a) => a !== current);
 	const pool = others.length > 0 ? others : occupied;
 	if (pool.length === 0) return null;
@@ -61,9 +69,11 @@ function fail(error: string): ParseResult {
 	return { ok: false, error };
 }
 
-/** Message d'accueil de la console, facon autotest au demarrage (POST). */
+/** Message d'accueil de la console, au demarrage de la barrette. */
 export function bootMessage(zones: readonly ('rom' | 'ram')[]): string {
 	const rom = zones.filter((zone) => zone === 'rom').length;
 	const ram = zones.length - rom;
-	return `POST ok. ${rom} réussite${rom > 1 ? 's' : ''} en ROM, ${ram} en RAM. Tapez HELP pour les instructions.`;
+	const museum = `${rom} invention${rom > 1 ? 's' : ''} vous attend${rom > 1 ? 'ent' : ''} en ROM`;
+	const visitors = ram === 0 ? 'la RAM attend les vôtres' : `${ram} des visiteurs en RAM`;
+	return `Bonjour. ${museum}, ${visitors}. Tapez HELP si vous êtes perdu.`;
 }
