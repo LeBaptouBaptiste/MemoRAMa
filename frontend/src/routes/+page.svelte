@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getHello, type Hello } from '#lib/api.ts';
+	import { getInfo, type AppInfo } from '#lib/api.ts';
 
-	let hello = $state<Hello | null>(null);
+	let info = $state<AppInfo | null>(null);
 	let error = $state<string | null>(null);
 
 	onMount(async () => {
 		try {
-			hello = await getHello();
+			info = await getInfo();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		}
@@ -15,12 +15,11 @@
 </script>
 
 <main>
-	{#if hello}
-		<h1>{hello.message}</h1>
-		<p>Visites : {hello.visits}</p>
+	<h1>MemoRAMa</h1>
+	{#if info}
+		<p>v{info.version}</p>
 	{:else if error}
-		<h1>API injoignable</h1>
-		<p>{error}</p>
+		<p role="alert">API injoignable : {error}</p>
 	{:else}
 		<p>Chargement…</p>
 	{/if}

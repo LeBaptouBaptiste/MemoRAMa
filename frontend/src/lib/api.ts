@@ -1,7 +1,7 @@
-// Appels en meme origine : le reverse proxy envoie /api/* vers l'API
-// (NPM sur Phobos, proxy de Vite avec `npm run dev`).
+// Appels en meme origine : le binaire sert le front et l'API
+// (binaire Rust en prod, proxy de Vite avec `npm run dev`).
 
-export type Hello = { message: string; visits: number };
+export type AppInfo = { readonly name: string; readonly version: string };
 
 export async function getJson<T>(path: string, fetchFn: typeof fetch = fetch): Promise<T> {
 	const res = await fetchFn(`/api${path}`);
@@ -9,4 +9,4 @@ export async function getJson<T>(path: string, fetchFn: typeof fetch = fetch): P
 	return (await res.json()) as T;
 }
 
-export const getHello = (fetchFn?: typeof fetch) => getJson<Hello>('/hello', fetchFn);
+export const getInfo = (fetchFn?: typeof fetch) => getJson<AppInfo>('/info', fetchFn);
