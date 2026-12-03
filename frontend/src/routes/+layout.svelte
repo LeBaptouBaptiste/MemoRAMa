@@ -23,6 +23,8 @@
 		--ink-soft: #4a3f66;
 		--board: #4b2a8c;
 		--board-deep: #351d66;
+		--board-side: #22114a;
+		--chip-side: #0d0820;
 		--silk: #f7f5ff;
 		--silk-dim: #a99fc6;
 		--gold: #d4a72c;
@@ -41,6 +43,15 @@
 		font-size: 1.125rem;
 		line-height: 1.55;
 		-webkit-font-smoothing: antialiased;
+	}
+
+	:global(.sr-only) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	:global(:focus-visible) {
