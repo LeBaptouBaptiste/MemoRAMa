@@ -1,0 +1,26 @@
+# Audit de la CI (plumber, lance par la CI ContainerMaxxing) : surcouche de la configuration par defaut.
+# Seule exception : le workflow du defi Toyota (appeler-tps-challenge.yml -> Haingue/nuitdelinfo2026).
+# Le reglement interdit de modifier le fichier d'appel (verifie par hash a chaque push) et son
+# workflow reutilisable ne nous appartient pas : on fait confiance a cette source, et a elle seule.
+version: "2.0"
+extends: plumber:default
+
+github:
+  controls:
+    actionsMustBePinnedByCommitSha:
+      trustedOwners:
+        - actions
+        - github
+        - dependabot
+        # Appel impose par le defi en @v1, non modifiable
+        - Haingue
+
+    githubActionMustComeFromAuthorizedSources:
+      includePlumberDefaults: true
+      trustedGithubActions:
+        - Haingue/nuitdelinfo2026/*
+
+    containerImageMustNotUseForbiddenTags:
+      exemptImages:
+        # Image de l'usine qualite du defi, tiree en :latest par leur workflow
+        - ghcr.io/haingue/quality_factory
