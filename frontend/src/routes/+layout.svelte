@@ -24,6 +24,7 @@
 		--board: #4b2a8c;
 		--board-deep: #351d66;
 		--silk: #f7f5ff;
+		--silk-dim: #a99fc6;
 		--gold: #d4a72c;
 		--gold-dim: #8a7440;
 		--danger: #a3122a;

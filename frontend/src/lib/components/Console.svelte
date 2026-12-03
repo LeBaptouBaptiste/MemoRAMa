@@ -95,7 +95,7 @@
 	}
 
 	input::placeholder {
-		color: var(--ink-soft);
+		color: var(--silk-dim);
 		text-transform: none;
 	}
 

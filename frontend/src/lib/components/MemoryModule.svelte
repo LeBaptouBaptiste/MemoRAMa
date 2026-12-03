@@ -190,7 +190,8 @@
 	}
 
 	.current {
-		margin-top: 0;
+		position: relative;
+		margin-top: -0.9rem;
 		opacity: 1;
 		background: var(--silk);
 		box-shadow: 0 0 0.6rem var(--gold);
