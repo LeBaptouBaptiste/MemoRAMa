@@ -14,25 +14,27 @@
 {@render children()}
 
 <style>
-	/* PCB violet des cartes open hardware + dorure ENIG des contacts. Contrastes AA verifies
-	   pour le texte : encre sur papier, serigraphie sur carte. L'or ne porte jamais de texte. */
+	/* Carte mere dans la penombre : fond indigo profond, PCB violet, dorure ENIG des contacts.
+	   Contrastes AA verifies pour le texte sur le fond. L'or ne porte jamais de texte. */
 	:global(:root) {
-		--paper: #ece9f5;
-		--paper-deep: #dcd7ec;
-		--ink: #1e1438;
-		--ink-soft: #4a3f66;
+		--paper: #140b29;
+		--paper-deep: #1f1340;
+		--ink: #eeeaf8;
+		--ink-soft: #b4a9d8;
+		--accent: #b99dff;
 		--board: #4b2a8c;
 		--board-deep: #351d66;
 		--board-side: #22114a;
-		--chip-side: #0d0820;
+		--chip-body: #0f0a1f;
+		--chip-mark: #4a3f66;
+		--chip-side: #07040f;
 		--silk: #f7f5ff;
-		--silk-dim: #a99fc6;
 		--gold: #d4a72c;
 		--gold-dim: #8a7440;
-		--danger: #a3122a;
+		--danger: #ff7a8f;
 		--display: 'Martian Mono Variable', ui-monospace, monospace;
 		--text: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
-		color-scheme: light;
+		color-scheme: dark;
 	}
 
 	:global(body) {
@@ -55,7 +57,7 @@
 	}
 
 	:global(:focus-visible) {
-		outline: 3px solid var(--board);
+		outline: 3px solid var(--accent);
 		outline-offset: 3px;
 	}
 

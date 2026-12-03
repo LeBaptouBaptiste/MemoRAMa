@@ -60,14 +60,14 @@
 		gap: 0.6rem;
 		padding: 1.1rem 1.25rem;
 		border-radius: 0.5rem;
-		background: var(--ink);
-		color: var(--silk);
+		background: var(--paper-deep);
+		color: var(--ink);
 		font-family: var(--display);
 		font-size: 0.95rem;
 	}
 
 	.log {
-		color: var(--paper-deep);
+		color: var(--ink-soft);
 		font-stretch: 87.5%;
 	}
 
@@ -87,15 +87,15 @@
 		min-width: 0;
 		padding: 0.3rem 0;
 		border: 0;
-		border-bottom: 1px solid var(--ink-soft);
+		border-bottom: 1px solid var(--chip-mark);
 		background: transparent;
-		color: var(--silk);
+		color: var(--ink);
 		font: inherit;
 		text-transform: uppercase;
 	}
 
 	input::placeholder {
-		color: var(--silk-dim);
+		color: var(--ink-soft);
 		text-transform: none;
 	}
 
@@ -116,7 +116,7 @@
 
 	button:hover {
 		background: var(--gold);
-		color: var(--ink);
+		color: var(--paper);
 	}
 
 	button:focus-visible {
