@@ -11,14 +11,17 @@ RUN npm run check && npm test && npm run build
 
 # docker.io/library/rust:1.100.1-alpine3.24 (cible musl : binaire statique)
 FROM docker.io/library/rust@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS back
+# cargo-auditable embarque la liste des crates dans le binaire : Trivy en tire le SBOM et les CVE
+# (sans elle, une image scratch n'expose aucun composant)
+RUN cargo install cargo-auditable --version 0.7.8 --locked
 WORKDIR /src/backend
 # Dependances compilees dans une couche a part, reutilisee tant que Cargo.lock ne bouge pas
 COPY backend/Cargo.toml backend/Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
-    && cargo build --release --locked && rm -rf src
+    && cargo auditable build --release --locked && rm -rf src
 COPY backend/ ./
 COPY --from=front /src/frontend/build /src/frontend/build
-RUN touch src/main.rs src/lib.rs && cargo test --release --locked && cargo build --release --locked \
+RUN touch src/main.rs src/lib.rs && cargo test --release --locked && cargo auditable build --release --locked \
     && mkdir -p /out/data && cp target/release/memorama /out/memorama
 
 # Image finale : le binaire seul (defi dRAMe). Ni shell, ni libc, ni gestionnaire de paquets.
