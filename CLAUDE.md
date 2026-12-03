@@ -27,7 +27,7 @@ Un « musée des réussites de l'Humanité » entre 2006 et 2046 (inventions, d�
 
 1. **IA qu'à demander** : serveur MCP (rmcp) branché sur le site, CRUD des inventions (lire, chercher, ajouter, éditer, supprimer avec confirmation).
 2. **curl-moi ça** : `curl site/0x1F` renvoie une version texte (80 colonnes, dump hexa + ASCII).
-3. **Développez façon TPS (Toyota)** : dépôt public, workflow Toyota de 3 lignes, `main` protégée par le Quality Gate SonarCloud, au moins 20 commits, couverture LCOV. Leur CI n'exécute pas Rust : les **60 % de couverture** viennent de **Vitest** côté front.
+3. **Développez façon TPS (Toyota)** : dépôt public, workflow Toyota de 3 lignes, `main` protégée par le Quality Gate SonarCloud, au moins 20 commits, couverture LCOV. Leur CI n'exécute pas Rust : les **60 % de couverture** viennent de **Vitest** côté front. Règlement : https://github.com/Haingue/nuitdelinfo2026 (fichier d'appel jamais modifié, aucune exclusion Sonar, gate vert en fin de nuit, commits réguliers).
 4. **dRAMe** : image conteneur la plus petite possible (binaire musl statique, `FROM scratch`), testée hors ligne, publiée sur GHCR.
 5. **GreenSkill** : skill Claude qui détecte et corrige le code énergivore du projet.
 
@@ -43,7 +43,7 @@ Branche de prod : `main` (protégée par le Quality Gate). Branche de travail : 
 | Tests | `cargo test` (tests d'intégration du `Router` avec `tower::ServiceExt::oneshot`), Vitest + couverture v8 (LCOV) + `svelte-check` |
 | Image | `Containerfile` à la racine : node (build front) → rust alpine musl (tests + binaire statique) → `FROM scratch` (~2 Mo) |
 | CI | `ci.yml` = CI réutilisable du template **ContainerMaxxing** (`container-ci.yml`, épinglée par SHA) : build, Trivy (vulnérabilités + secrets), Dockle, SBOM, audit plumber ; sur `main` : publication GHCR signée cosign. `checks.yml` (PR) : fmt, clippy, tests, couverture, licences npm |
-| Qualité | SonarCloud (`sonar-project.properties`), lcov `frontend/coverage/lcov.info` |
+| Qualité | SonarCloud piloté **uniquement** par le workflow Toyota (`appeler-tps-challenge.yml`, copié tel quel depuis l'issue d'inscription, jamais modifié). Pas de `sonar-project.properties` : aucune exclusion autorisée. Leur CI lance le script `test` de `frontend/` avec couverture LCOV |
 | CD (merge) | runner auto-hébergé sur **phobos** (label `phobos`, utilisateur non-root) : build podman **en local** + quadlets `systemctl --user`. **Jamais de SSH depuis la CI.** |
 | Exposition | NPM sur **beacon** → `172.22.0.1:12046` → conteneur `:8080` (même origine pour le front, `/api` et `/health`) |
 
@@ -92,7 +92,6 @@ Toutes ces commandes fonctionnent. Dès qu'une commande réelle diffère, mettre
 MemoRAMa/
 |-- CLAUDE.md, README.md, LICENSE
 |-- Containerfile, .dockerignore    # image unique : front -> back (tests + binaire musl) -> scratch
-|-- sonar-project.properties        # SonarCloud, couverture Vitest
 |-- backend/
 |  |-- Cargo.toml, Cargo.lock, rust-toolchain.toml
 |  |-- src/main.rs                  # bind PORT, arrêt propre, sous-commande `healthcheck`

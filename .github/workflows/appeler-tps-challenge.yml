@@ -1,0 +1,17 @@
+name: "TPS Challenge — Appel de l'usine qualité"
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+jobs:
+  tps-challenge:
+    uses: Haingue/nuitdelinfo2026/.github/workflows/quality.yml@v1
+    with:
+      team-name: "Itherys"
+      identity-hash: "f82b89006c9efe8fe4b9c7b6c796678d799c9b1aea4f42d8f57583c7bc305d69"
+      sonar-org: "lebaptoubaptiste"
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

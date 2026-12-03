@@ -13,7 +13,6 @@ frontend/                    SvelteKit + adapter-static + Vitest (couverture LCO
 Containerfile                build du front -> tests + binaire musl statique -> FROM scratch
 deploy/deploy.sh             déploiement local sur phobos (build podman, quadlets, rollback)
 deploy/quadlet/              unités Quadlet --user (conteneur + volume)
-sonar-project.properties     SonarCloud, couverture issue de Vitest
 .github/workflows/ci.yml     CI du template ContainerMaxxing : image, Trivy, Dockle, SBOM ; GHCR signé (cosign) sur main
 .github/workflows/checks.yml PR vers main -> fmt, clippy, tests, couverture Vitest, licences npm
 scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seuils que la CI
