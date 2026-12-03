@@ -1,0 +1,6 @@
+**/node_modules
+**/target
+frontend/build
+frontend/.svelte-kit
+frontend/coverage
+.git
