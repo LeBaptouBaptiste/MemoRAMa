@@ -1,7 +1,7 @@
 name: CI
 
-# Chaque PR vers main : tests, images, scan Trivy des vulnerabilites et des licences.
-# Runners heberges par GitHub : rien ne tourne sur Phobos avant le merge.
+# Chaque PR vers main : tests, couverture, image, scan Trivy des vulnerabilites et des licences.
+# Runners heberges par GitHub : rien ne tourne sur phobos avant le merge.
 on:
   pull_request:
     branches: [main]
@@ -20,56 +20,67 @@ env:
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
-  build:
-    name: Tests, images et vulnerabilites
+  frontend:
+    name: Front (check, Vitest, couverture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm run coverage
+
+  backend:
+    name: Back (fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # rustup lit backend/rust-toolchain.toml
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  image:
+    name: Image scratch et vulnerabilites
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Tests backend
-        run: docker build --target test -f backend/Containerfile backend
-
-      - name: Tests frontend
-        run: docker build --target test -f frontend/Containerfile frontend
-
-      - name: Images
+      - name: Image
         run: |
-          for svc in backend frontend; do
-            docker build -t "ci/$svc:$GITHUB_SHA" -f "$svc/Containerfile" "$svc"
-          done
+          docker build -f Containerfile -t "ci/memorama:$GITHUB_SHA" .
+          docker image inspect "ci/memorama:$GITHUB_SHA" --format 'Taille : {{.Size}} octets' >> "$GITHUB_STEP_SUMMARY"
 
       # Bloquant sur HIGH et CRITICAL corrigeables ; exceptions justifiees dans .trivyignore
       - name: Scan Trivy des vulnerabilites
         run: |
-          for svc in backend frontend; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src \
-              "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-              --exit-code 1 "ci/$svc:$GITHUB_SHA"
-          done
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -w /src \
+            "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 "ci/memorama:$GITHUB_SHA"
 
   licenses:
     name: Licences libres
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: backend/global.json
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-
-      # Trivy lit les licences NuGet dans les .nuspec restaures et npm dans node_modules
-      - name: Dependances
-        run: |
-          dotnet restore backend/App.slnx --locked-mode
-          npm ci --prefix frontend
-
+      # Trivy lit les licences npm dans node_modules
+      - run: npm ci --prefix frontend
       - name: Scan Trivy des licences
         run: |
-          docker run --rm -v "$PWD:/src:ro" -v "$HOME/.nuget/packages:/root/.nuget/packages:ro" -w /src \
+          docker run --rm -v "$PWD:/src:ro" -w /src \
             "$TRIVY_IMAGE" fs --config .github/trivy-licenses.yaml .

@@ -1,4 +1,4 @@
-# Scan des licences des dependances NuGet et npm (CI des PR, job `licenses`).
+# Scan des licences des dependances npm (CI des PR, job `licenses`).
 # Politique : licences libres ET compatibles avec la licence du projet (AGPL-3.0-only).
 # `license.ignored` sert de liste blanche : toute licence absente de la liste remonte
 # en finding et fait echouer le scan, quelle que soit la categorie que Trivy lui donne.
@@ -10,8 +10,7 @@
 scan:
   scanners: [license]
   skip-dirs:
-    - "**/bin"
-    - "**/obj"
+    - "**/target"
     - "**/node_modules/.cache"
     - frontend/build
     - frontend/.svelte-kit
