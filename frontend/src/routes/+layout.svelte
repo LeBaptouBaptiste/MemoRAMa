@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '@fontsource-variable/martian-mono/standard.css';
+	import '@fontsource-variable/atkinson-hyperlegible-next';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -12,34 +14,43 @@
 {@render children()}
 
 <style>
-	/* Palette « circuit imprime » : contrastes AA sur fond sombre */
+	/* PCB violet des cartes open hardware + dorure ENIG des contacts. Contrastes AA verifies
+	   pour le texte : encre sur papier, serigraphie sur carte. L'or ne porte jamais de texte. */
 	:global(:root) {
-		--pcb: #0c1a14;
-		--pcb-dark: #07110c;
-		--trace: #1f4a35;
-		--slot-rom: #1b3328;
-		--slot-ram: #142a20;
-		--chip-light: #1d2421;
-		--chip-dark: #111614;
-		--gold: #e6c065;
-		--copper: #d08a4f;
-		--signal: #5ef2a4;
-		--text: #eef5f0;
-		--muted: #a9c2b4;
-		--danger: #ff8a80;
-		--mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
-		color-scheme: dark;
+		--paper: #ece9f5;
+		--paper-deep: #dcd7ec;
+		--ink: #1e1438;
+		--ink-soft: #4a3f66;
+		--board: #4b2a8c;
+		--board-deep: #351d66;
+		--silk: #f7f5ff;
+		--gold: #d4a72c;
+		--gold-dim: #8a7440;
+		--danger: #a3122a;
+		--display: 'Martian Mono Variable', ui-monospace, monospace;
+		--text: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+		color-scheme: light;
 	}
 
 	:global(body) {
 		margin: 0;
-		background: var(--pcb);
-		color: var(--text);
-		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--text);
+		font-size: 1.125rem;
+		line-height: 1.55;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	:global(:focus-visible) {
+		outline: 3px solid var(--board);
+		outline-offset: 3px;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		:global(*) {
+		:global(*),
+		:global(*::before),
+		:global(*::after) {
 			animation: none !important;
 			transition: none !important;
 		}
