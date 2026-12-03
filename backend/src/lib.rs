@@ -1,4 +1,6 @@
+mod cells;
 pub mod healthcheck;
+mod problem;
 mod static_files;
 
 use axum::{Json, Router, routing::get};
@@ -31,5 +33,6 @@ pub fn app() -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/api/info", get(info))
+        .merge(cells::routes())
         .fallback(static_files::serve)
 }
