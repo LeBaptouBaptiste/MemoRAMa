@@ -1,0 +1,29 @@
+[Unit]
+Description=MemoRAMa (binaire Rust, front embarque)
+
+[Container]
+ContainerName=memorama
+# Tag local pose par deploy/deploy.sh sur l'image du commit deploye, jamais tire d'un registre
+Image=localhost/memorama:latest
+# NPM (beacon) -> 172.22.0.1:12046
+PublishPort=12046:8080
+Volume=memorama.volume:/data
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+# Image FROM scratch : le binaire sert de sonde
+HealthCmd=/memorama healthcheck
+HealthInterval=30s
+HealthStartupCmd=/memorama healthcheck
+HealthStartupInterval=2s
+HealthOnFailure=kill
+Notify=healthy
+
+[Service]
+Restart=always
+TimeoutStartSec=60
+
+[Install]
+WantedBy=default.target

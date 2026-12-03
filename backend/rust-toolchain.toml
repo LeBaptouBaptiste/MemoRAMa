@@ -1,0 +1,4 @@
+# Meme version que l'image de build (rust:1.100.1-alpine3.24)
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

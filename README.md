@@ -1,0 +1,63 @@
+# MemoRAMa — Nuit de l'info 2026 (équipe Itherys)
+
+Le musée des réussites de l'Humanité (2006-2046), rangé dans une barrette de RAM : chaque case mémoire contient une
+invention. La zone **ROM** expose les réussites permanentes du musée ; en zone **RAM**, les visiteurs font `MALLOC`
+pour exposer leur propre invention pendant une durée limitée, puis `FREE`.
+
+**Stack** : **Rust** (Axum, tokio, tower) · **SvelteKit** (Svelte 5, TS) en SPA **embarquée dans le binaire** ·
+image `FROM scratch` (~2 Mo) · **Podman Quadlet** rootless sur phobos derrière NPM · **GitHub Actions**.
+
+```
+backend/                     serveur Rust : API, front embarqué, sonde healthcheck, tests d'intégration
+frontend/                    SvelteKit + adapter-static + Vitest (couverture LCOV)
+Containerfile                build du front -> tests + binaire musl statique -> FROM scratch
+deploy/deploy.sh             déploiement local sur phobos (build podman, quadlets, rollback)
+deploy/quadlet/              unités Quadlet --user (conteneur + volume)
+sonar-project.properties     SonarCloud, couverture issue de Vitest
+.github/workflows/ci.yml     CI du template ContainerMaxxing : image, Trivy, Dockle, SBOM ; GHCR signé (cosign) sur main
+.github/workflows/checks.yml PR vers main -> fmt, clippy, tests, couverture Vitest, licences npm
+scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seuils que la CI
+.github/workflows/deploy.yml merge sur main -> deploy.sh sur le runner auto-hébergé de phobos
+```
+
+## Licence
+
+[AGPL-3.0-only](./LICENSE). Toute version modifiée de l'app mise en ligne doit proposer son code source à ses
+utilisateurs (article 13). Les dépendances doivent être sous licence libre **compatible AGPL-3.0** : la CI vérifie
+celles du front sur chaque PR (liste blanche `.github/trivy-licenses.yaml`).
+
+## Lancer en local
+
+```sh
+# Tout-en-un : image complète (tests compris), puis http://localhost:18080
+docker build -f Containerfile -t local/memorama:dev .
+docker run --rm --read-only --cap-drop ALL -p 18080:8080 local/memorama:dev
+
+# Dev à chaud
+cd backend && cargo run                    # http://localhost:8080
+cd frontend && npm ci && npm run dev       # http://localhost:5173, /api et /health proxifiés vers :8080
+```
+
+Tests : `cd backend && cargo test` · `cd frontend && npm run check && npm run coverage`.
+
+## Déployer
+
+On travaille sur `dev` et on ouvre régulièrement une **PR `dev` → `main`**. La PR lance `ci.yml` et `checks.yml` (runners GitHub) et
+l'analyse SonarCloud ; `main` n'accepte le merge que si le **Quality Gate** est vert.
+
+Le merge lance `deploy.yml` sur le runner auto-hébergé de **phobos** (label `phobos`, utilisateur non-root), qui exécute
+`deploy/deploy.sh` **en local** : `podman build`, installation des quadlets dans `~/.config/containers/systemd/`,
+`systemctl --user restart memorama`, et retour à l'image précédente si le healthcheck échoue. Aucun SSH.
+
+Exposition : NPM (beacon) → `172.22.0.1:12046` → conteneur `:8080`.
+
+### Installation unique sur phobos
+
+1. Créer l'utilisateur du runner (non-root) et activer ses services utilisateur sans session :
+   `sudo loginctl enable-linger <utilisateur>`.
+2. Enregistrer le runner GitHub Actions de ce dépôt avec le label `phobos`, en service.
+3. Dans GitHub, *Settings → Actions → General* : exiger l'approbation des workflows des contributeurs extérieurs
+   (dépôt public). `deploy.yml` ne réagit qu'aux pushs sur `main` et au lancement manuel.
+
+Le premier merge sur `main` installe et démarre le service. Retour arrière d'urgence : relancer `deploy.yml`
+(*Run workflow*) sur un commit précédent de `main`.

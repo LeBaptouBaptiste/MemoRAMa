@@ -1,0 +1,14 @@
+# Rust
+target/
+# Front
+node_modules/
+frontend/build/
+frontend/.svelte-kit/
+frontend/coverage/
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+reports/
+*.sarif

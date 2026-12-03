@@ -1,0 +1,38 @@
+# CI/CD de l'image : appelle la CI reutilisable de ContainerMaxxing.
+#
+#   pull_request -> build + Trivy + Dockle + SBOM + audit de la CI ; rien n'est publie
+#   push main    -> + publication GHCR signee (cosign keyless) + SBOM atteste
+#   push tag v*  -> + release GitHub (pas de deploiement Azure : la prod est sur phobos, voir deploy.yml)
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: CI
+    # Plafond des permissions ; chaque job du workflow appele n'en recoit qu'une partie.
+    permissions:
+      contents: write          # release GitHub, graphe de dependances
+      packages: write          # push GHCR
+      id-token: write          # cosign keyless
+      security-events: write   # SARIF de l'audit de la CI
+      actions: read            # audit de la CI, date de debut du run
+    uses: LeBaptouBaptiste/ContainerMaxxing/.github/workflows/container-ci.yml@0770f849bc6ecae29867936df8e5b1fb32b79d55 # v1.4.2
+    with:
+      image: ghcr.io/lebaptoubaptiste/memorama
+      dockerfile: Containerfile
+      # Images de build Docker Hub epinglees par digest, pas de DHI : aucun secret a transmettre
+      dhi-login: false

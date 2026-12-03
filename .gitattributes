@@ -1,2 +1,5 @@
-# Auto detect text files and perform LF normalization
+# Detection auto des fichiers texte, normalisation en LF
 * text=auto
+# Executes ou lus sous Linux (Phobos, conteneurs) : toujours LF
+*.sh text eol=lf
+deploy/quadlet/* text eol=lf
