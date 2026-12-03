@@ -5,7 +5,7 @@
 FROM docker.io/library/node@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS front
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY frontend/ ./
 RUN npm run check && npm test && npm run build
 
@@ -21,11 +21,27 @@ COPY --from=front /src/frontend/build /src/frontend/build
 RUN touch src/main.rs src/lib.rs && cargo test --release --locked && cargo build --release --locked \
     && mkdir -p /out/data && cp target/release/memorama /out/memorama
 
-# Image finale : le binaire seul (defi dRAMe)
+# Image finale : le binaire seul (defi dRAMe). Ni shell, ni libc, ni gestionnaire de paquets.
 FROM scratch
-COPY --from=back /out/memorama /memorama
+# Le binaire appartient a root et n'est pas modifiable par le processus qui l'execute
+COPY --from=back --chown=0:0 --chmod=0555 /out/memorama /memorama
 COPY --from=back --chown=65534:65534 /out/data /data
+COPY LICENSE /licenses/LICENSE
 USER 65534:65534
 ENV PORT=8080 DATA_DIR=/data
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/memorama", "healthcheck"]
+
+ARG VERSION=dev
+ARG COMMIT=none
+ARG CREATED=unknown
+LABEL org.opencontainers.image.title="MemoRAMa" \
+      org.opencontainers.image.description="Le musee des reussites de l'Humanite, range dans une barrette de RAM" \
+      org.opencontainers.image.source="https://github.com/LeBaptouBaptiste/MemoRAMa" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}" \
+      org.opencontainers.image.created="${CREATED}" \
+      org.opencontainers.image.base.name="scratch"
+
 ENTRYPOINT ["/memorama"]

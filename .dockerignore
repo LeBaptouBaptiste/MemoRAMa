@@ -1,6 +1,36 @@
+# Contexte de build minimal : seul ce dont le Containerfile a besoin est envoye au build.
+# Exclut en priorite tout ce qui pourrait contenir un secret.
+
+# Secrets et configuration locale
+.env*
+secrets/
+*.pem
+*.key
+
+# Git, CI, deploiement
+.git*
+.github/
+.*ignore
+deploy/
+scripts/
+sonar-project.properties
+
+# Editeurs, OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Artefacts locaux (regeneres dans le build)
 **/node_modules
 **/target
 frontend/build
 frontend/.svelte-kit
 frontend/coverage
-.git
+reports/
+*.sarif
+*.tar
+
+# Documentation
+README.md
+CLAUDE.md
