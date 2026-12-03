@@ -3,12 +3,12 @@
 	import type { CellDetail } from '#lib/api.ts';
 	import Decode from '#lib/components/Decode.svelte';
 	import { ERA_LABELS, ROOM_LABELS } from '#lib/labels.ts';
-	import { SIGNAL_MS } from '#lib/motion.ts';
 	import { cellIntro, timeFromNow } from '#lib/narration.ts';
 
-	type Props = { address: number; cell: CellDetail | null };
+	/** revealDelay : attente avant d'afficher la fiche, le temps de la cinematique (ms). */
+	type Props = { address: number; cell: CellDetail | null; revealDelay: number };
 
-	let { address, cell }: Props = $props();
+	let { address, cell, revealDelay }: Props = $props();
 
 	const currentYear = new Date().getUTCFullYear();
 	const EMPTY_TITLE = 'Case libre';
@@ -26,9 +26,9 @@
 	);
 </script>
 
-<article class="sheet" aria-labelledby="sheet-title" style:--signal-ms="{SIGNAL_MS}ms">
-	<p class="address"><Decode text={formatAddress(address)} delay={SIGNAL_MS} /></p>
-	<h2 id="sheet-title"><Decode text={cell?.title ?? EMPTY_TITLE} delay={SIGNAL_MS} duration={700} /></h2>
+<article class="sheet" aria-labelledby="sheet-title" style:--reveal-ms="{revealDelay}ms">
+	<p class="address"><Decode text={formatAddress(address)} delay={revealDelay} /></p>
+	<h2 id="sheet-title"><Decode text={cell?.title ?? EMPTY_TITLE} delay={revealDelay} duration={700} /></h2>
 
 	{#key address}
 		<div class="body">
@@ -79,7 +79,7 @@
 		font-stretch: 112.5%;
 		line-height: 0.9;
 		letter-spacing: -0.04em;
-		color: var(--board);
+		color: var(--accent);
 	}
 
 	h2 {
@@ -97,12 +97,12 @@
 	.body {
 		grid-area: body;
 		max-width: 58ch;
-		animation: arrive 0.5s var(--signal-ms) both;
+		animation: arrive 0.5s var(--reveal-ms) both;
 	}
 
 	.intro {
 		margin: 0 0 0.4rem;
-		color: var(--board);
+		color: var(--accent);
 		font-weight: 700;
 	}
 
@@ -130,7 +130,8 @@
 		bottom: -0.4rem;
 		width: 2.6rem;
 		border-radius: 0.25rem;
-		background: var(--ink);
+		border: 1px solid var(--chip-mark);
+		background: var(--chip-body);
 		box-shadow: 0.3rem 0.3rem 0 var(--chip-side);
 	}
 
@@ -143,7 +144,7 @@
 		height: 0.8rem;
 		border-radius: 50%;
 		transform: translateX(-50%);
-		background: var(--ink-soft);
+		background: var(--chip-mark);
 	}
 
 	/* Les pattes recoivent le courant l'une apres l'autre */
@@ -153,7 +154,7 @@
 		grid-template-columns: 6rem 1fr;
 		align-items: baseline;
 		gap: 0.75rem;
-		animation: arrive 0.35s calc(var(--signal-ms) + var(--row) * 90ms) both;
+		animation: arrive 0.35s calc(var(--reveal-ms) + var(--row) * 90ms) both;
 	}
 
 	.pin-row::before {
@@ -178,7 +179,7 @@
 	.pin-number {
 		font-family: var(--display);
 		font-size: 0.8rem;
-		color: var(--board);
+		color: var(--accent);
 	}
 
 	dd {
