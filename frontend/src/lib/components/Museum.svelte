@@ -58,35 +58,37 @@
 	}
 </script>
 
+
 <svelte:window onkeydown={onKeydown} />
 
 <div class="page">
 	<header class="masthead">
 		<h1>MemoRAMa</h1>
-		<p>
-			Le musée des réussites de l'Humanité, de 2006 à 2046, rangé case par case dans une barrette
-			mémoire. Chaque contact doré est une invention : touchez-en un, ou pilotez la visite au clavier.
+		<p class="tagline">
+			Quarante ans d'inventions humaines, de 2006 à 2046, chacune rangée dans sa case mémoire.
+			Promenez-vous : chaque contact doré en bas de l'écran est une histoire.
 		</p>
+		{#if error}
+			<p class="error" role="alert">
+				Le musée ne répond plus ({error}). Rechargez la page dans un instant.
+			</p>
+		{/if}
 	</header>
-
-	<MemoryModule {cells} current={address} onselect={navigate} />
-
-	{#if error}
-		<p class="error" role="alert">Le musée ne répond pas ({error}). Rechargez la page.</p>
-	{/if}
 
 	<main class="exhibit" aria-busy={loading}>
 		<Chip {address} cell={detail} />
 	</main>
 
+	<MemoryModule {cells} current={address} onselect={navigate} />
+
 	<section class="controls" aria-label="Pilotage de la visite">
 		<div class="steps" role="group" aria-label="Changer de case">
 			<button type="button" onclick={() => run('DEC')} aria-keyshortcuts="ArrowLeft">
-				Case précédente
+				Précédente
 			</button>
 			<button type="button" onclick={() => run('RND')}>Au hasard</button>
 			<button type="button" onclick={() => run('INC')} aria-keyshortcuts="ArrowRight">
-				Case suivante
+				Suivante
 			</button>
 		</div>
 		<Console current={address} {occupied} {boot} onnavigate={navigate} />
@@ -94,18 +96,23 @@
 </div>
 
 <style>
+	/* Tout tient dans un ecran : la fiche prend la place restante, la barrette reste au sol */
 	.page {
 		display: grid;
-		gap: clamp(2rem, 5vw, 3.5rem);
+		grid-template-rows: auto minmax(0, 1fr) auto auto;
+		gap: clamp(0.75rem, 2vh, 1.5rem);
+		height: 100dvh;
 		max-width: 76rem;
 		margin: 0 auto;
-		padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 5rem;
+		padding: clamp(1rem, 3vh, 2rem) clamp(1rem, 4vw, 3rem);
+		box-sizing: border-box;
+		overflow: hidden;
 	}
 
 	.masthead {
-		display: grid;
-		grid-template-columns: auto minmax(0, 36rem);
-		align-items: end;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
 		justify-content: space-between;
 		gap: 1rem 3rem;
 	}
@@ -113,24 +120,21 @@
 	h1 {
 		margin: 0;
 		font-family: var(--display);
-		font-size: clamp(1.6rem, 3vw, 2.2rem);
+		font-size: clamp(1.4rem, 2.5vw, 1.9rem);
 		font-weight: 300;
 		font-stretch: 75%;
 		color: var(--board);
 	}
 
-	.masthead p {
+	.tagline {
+		max-width: 40rem;
 		margin: 0;
 		color: var(--ink-soft);
+		font-size: 1rem;
 	}
 
 	.exhibit {
-		min-height: 22rem;
-		transition: opacity 0.2s;
-	}
-
-	.exhibit[aria-busy='true'] {
-		opacity: 0.6;
+		min-height: 0;
 	}
 
 	.controls {
@@ -162,13 +166,24 @@
 	}
 
 	.error {
+		flex-basis: 100%;
 		margin: 0;
 		color: var(--danger);
 		font-weight: 700;
 	}
 
-	@media (max-width: 56rem) {
-		.masthead,
+	/* Petit ecran ou ecran bas : on rend le defilement plutot que d'ecraser la fiche */
+	@media (max-width: 56rem), (max-height: 40rem) {
+		.page {
+			height: auto;
+			min-height: 100dvh;
+			overflow: visible;
+		}
+
+		.masthead {
+			flex-direction: column;
+		}
+
 		.controls {
 			grid-template-columns: 1fr;
 		}
