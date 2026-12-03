@@ -42,7 +42,7 @@ Branche de prod : `main` (protégée par le Quality Gate). Branche de travail : 
 | Stockage | à venir (0.2.0) : fichier dans `DATA_DIR` (`/data`, volume `memorama-data`) |
 | Tests | `cargo test` (tests d'intégration du `Router` avec `tower::ServiceExt::oneshot`), Vitest + couverture v8 (LCOV) + `svelte-check` |
 | Image | `Containerfile` à la racine : node (build front) → rust alpine musl (tests + binaire statique) → `FROM scratch` (~2 Mo) |
-| CI (PR) | GitHub Actions, runners hébergés : fmt, clippy, tests, couverture, image, Trivy vulnérabilités et licences |
+| CI | `ci.yml` = CI réutilisable du template **ContainerMaxxing** (`container-ci.yml`, épinglée par SHA) : build, Trivy (vulnérabilités + secrets), Dockle, SBOM, audit plumber ; sur `main` : publication GHCR signée cosign. `checks.yml` (PR) : fmt, clippy, tests, couverture, licences npm |
 | Qualité | SonarCloud (`sonar-project.properties`), lcov `frontend/coverage/lcov.info` |
 | CD (merge) | runner auto-hébergé sur **phobos** (label `phobos`, utilisateur non-root) : build podman **en local** + quadlets `systemctl --user`. **Jamais de SSH depuis la CI.** |
 | Exposition | NPM sur **beacon** → `172.22.0.1:12046` → conteneur `:8080` (même origine pour le front, `/api` et `/health`) |
@@ -73,10 +73,11 @@ docker build -f Containerfile -t local/memorama:dev .
 docker run --rm --read-only --cap-drop ALL -p 18080:8080 local/memorama:dev
 curl localhost:18080/health
 
-# Trivy comme la CI (même digest que TRIVY_IMAGE dans .github/workflows/ci.yml)
+# Scan de l'image comme la CI (template ContainerMaxxing) : build + Trivy + Dockle, doit finir par « OK »
+sh scripts/scan.sh                                  # rapports dans reports/ (non commités)
+
+# Licences npm comme checks.yml
 TRIVY=ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb  # 0.76.2
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" \
-  image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 local/memorama:dev
 (cd frontend && npm ci) && MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY" fs --config .github/trivy-licenses.yaml .
 
 # Digest d'un tag précis (index multi-arch), pour épingler ou mettre à jour une image
@@ -108,7 +109,8 @@ MemoRAMa/
 |  |-- deploy.sh                    # lancé par le runner : podman build, quadlets, restart, rollback
 |  `-- quadlet/                     # memorama.container, memorama.volume (quadlets --user)
 `-- .github/
-   |-- workflows/ci.yml             # PR vers main : front, back, image + Trivy, licences
+   |-- workflows/ci.yml             # template ContainerMaxxing : image, Trivy, Dockle, SBOM ; GHCR signé sur main
+   |-- workflows/checks.yml         # PR vers main : fmt, clippy, tests, couverture Vitest, licences npm
    |-- workflows/deploy.yml         # push sur main : deploy.sh sur le runner phobos
    `-- trivy-licenses.yaml          # liste blanche des licences libres acceptées
 ```

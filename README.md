@@ -14,7 +14,9 @@ Containerfile                build du front -> tests + binaire musl statique -> 
 deploy/deploy.sh             déploiement local sur phobos (build podman, quadlets, rollback)
 deploy/quadlet/              unités Quadlet --user (conteneur + volume)
 sonar-project.properties     SonarCloud, couverture issue de Vitest
-.github/workflows/ci.yml     PR vers main -> fmt, clippy, tests, couverture, image, Trivy (vulnérabilités + licences)
+.github/workflows/ci.yml     CI du template ContainerMaxxing : image, Trivy, Dockle, SBOM ; GHCR signé (cosign) sur main
+.github/workflows/checks.yml PR vers main -> fmt, clippy, tests, couverture Vitest, licences npm
+scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seuils que la CI
 .github/workflows/deploy.yml merge sur main -> deploy.sh sur le runner auto-hébergé de phobos
 ```
 
@@ -40,7 +42,7 @@ Tests : `cd backend && cargo test` · `cd frontend && npm run check && npm run c
 
 ## Déployer
 
-On travaille sur `dev` et on ouvre régulièrement une **PR `dev` → `main`**. La PR lance `ci.yml` (runners GitHub) et
+On travaille sur `dev` et on ouvre régulièrement une **PR `dev` → `main`**. La PR lance `ci.yml` et `checks.yml` (runners GitHub) et
 l'analyse SonarCloud ; `main` n'accepte le merge que si le **Quality Gate** est vert.
 
 Le merge lance `deploy.yml` sur le runner auto-hébergé de **phobos** (label `phobos`, utilisateur non-root), qui exécute
