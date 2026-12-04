@@ -92,6 +92,8 @@
 	code {
 		color: var(--accent);
 		font-family: var(--display);
+		font-size: 0.85em;
+		word-break: break-all;
 	}
 
 	.actions {
