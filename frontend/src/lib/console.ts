@@ -1,5 +1,6 @@
 // Console facon assembleur : JMP 0x1F, INC, DEC, RND, HELP.
 import { parseAddress, stepOccupied } from './address.ts';
+import { random as defaultRandom } from './random.ts';
 
 export type Command =
 	| { readonly op: 'JMP'; readonly address: number }
@@ -38,7 +39,7 @@ export function execute(
 	command: Command,
 	current: number,
 	occupied: readonly number[],
-	random: () => number = Math.random
+	random: () => number = defaultRandom
 ): number | null {
 	switch (command.op) {
 		case 'JMP':
