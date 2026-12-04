@@ -1,6 +1,7 @@
 use std::fmt;
 
-use serde::{Serialize, Serializer};
+use rmcp::schemars::{self, JsonSchema};
+use serde::{Deserialize, Serialize, Serializer};
 
 /// Premiere adresse de la zone RAM : tout ce qui est en dessous est en ROM.
 pub const RAM_START: u8 = 0x40;
@@ -9,7 +10,7 @@ pub const RAM_START: u8 = 0x40;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Address(pub u8);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Zone {
     Rom,

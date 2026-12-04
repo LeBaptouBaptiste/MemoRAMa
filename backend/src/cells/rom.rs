@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
 /// Annees couvertes par le musee.
@@ -8,7 +9,7 @@ pub const MUSEUM_YEARS: RangeInclusive<u16> = 2006..=2046;
 pub const MUSEUM_YEAR: u16 = 2026;
 
 /// Salle thematique du musee.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Room {
     Energy,
@@ -33,7 +34,7 @@ impl Room {
 }
 
 /// Reussite averee, ou « souvenir du futur ».
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Era {
     Past,

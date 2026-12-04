@@ -66,7 +66,24 @@ async fn open_state() -> Option<AppState> {
         }
         tracing::info!("admin account ready");
     }
-    Some(state)
+    with_mcp_writes(state)
+}
+
+/// Si MCP_TOKEN est fourni, l'assistant IA peut ecrire par MCP ; sinon, lecture seule.
+fn with_mcp_writes(state: AppState) -> Option<AppState> {
+    let Ok(token) = env::var("MCP_TOKEN") else {
+        return Some(state);
+    };
+    match state.with_mcp_token(&token) {
+        Ok(state) => {
+            tracing::info!("mcp writes enabled");
+            Some(state)
+        }
+        Err(_) => {
+            tracing::error!("MCP_TOKEN is too short");
+            None
+        }
+    }
 }
 
 async fn shutdown_signal() {

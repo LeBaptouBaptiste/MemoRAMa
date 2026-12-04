@@ -17,8 +17,9 @@ cd "$(dirname "$0")/.."
 ENGINE=${ENGINE:-docker}
 IMAGE=${IMAGE:-local/memorama:offline}
 BUILD=${BUILD:-1}
-# Budget : au-dela, la PR echoue (regression de taille a justifier)
-MAX_IMAGE_BYTES=${MAX_IMAGE_BYTES:-4000000}
+# Budget : au-dela, la PR echoue (regression de taille a justifier). Le serveur MCP (rmcp)
+# pese a lui seul environ 1,8 Mo decompresses, 0,5 Mo a telecharger.
+MAX_IMAGE_BYTES=${MAX_IMAGE_BYTES:-6000000}
 NAME=memorama-offline-$$
 HEALTH_TRIES=20
 
