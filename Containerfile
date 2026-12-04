@@ -7,7 +7,7 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci --ignore-scripts
 COPY frontend/ ./
-RUN npm run check && npm test && npm run build
+RUN npm run check && npm test && npm run build && npm run compress
 
 # docker.io/library/rust:1.100.1-alpine3.24 (cible musl : binaire statique)
 FROM docker.io/library/rust@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS back
