@@ -73,6 +73,9 @@ docker build -f Containerfile -t local/memorama:dev .
 docker run --rm --read-only --cap-drop ALL -p 18080:8080 local/memorama:dev
 curl localhost:18080/health
 
+# Défi dRAMe : image lancée sans réseau, en lecture seule, sans capability, sous son budget de taille
+MSYS_NO_PATHCONV=1 sh scripts/offline-test.sh       # doit finir par « OK »
+
 # Scan de l'image comme la CI (template ContainerMaxxing) : build + Trivy + Dockle, doit finir par « OK »
 sh scripts/scan.sh                                  # rapports dans reports/ (non commités)
 

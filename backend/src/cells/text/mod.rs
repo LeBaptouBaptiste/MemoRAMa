@@ -199,7 +199,7 @@ pub async fn page(State(state): State<AppState>, headers: HeaderMap, uri: Uri) -
     let path = uri.path().trim_start_matches('/');
     let address = Address::parse(path);
     if !wants_text(&headers) || (!path.is_empty() && address.is_none()) {
-        return static_files::serve(uri).await;
+        return static_files::serve(uri, headers).await;
     }
     let site = site(&headers);
     let cells = all_cells(&state.store.read(), None, now_s());
