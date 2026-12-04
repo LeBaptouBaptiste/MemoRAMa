@@ -45,6 +45,8 @@
 	let dialog = $state<'account' | 'malloc' | 'tours' | null>(null);
 	// Visite guidee en cours : les commandes de pas suivent ses cases
 	let touring = $state<TourRun | null>(null);
+	// Hauteur de la zone de pilotage : quand la console grandit, la barrette remonte avec la grille
+	let controlsHeight = $state(0);
 	// Reponse de la console, aussi utilisee pour le retour des boutons d'action
 	let notice = $state<string | null>(null);
 	// Incremente apres chaque ecriture : recharge la barrette et la fiche
@@ -265,13 +267,14 @@
 					onselect={navigate}
 					onfilming={(active) => (filming = active)}
 					onunavailable={() => (use3d = false)}
+					reflow={controlsHeight}
 				/>
 			{:else}
 				<MemoryModule {cells} current={address} onselect={navigate} />
 			{/if}
 		</div>
 	
-		<section class="controls" aria-label="Pilotage de la visite">
+		<section class="controls" aria-label="Pilotage de la visite" bind:clientHeight={controlsHeight}>
 			{#if touring}
 				{@const last = touring.step === touring.tour.stops.length - 1}
 				<div class="steps touring" role="group" aria-label="Visite guidée en cours">

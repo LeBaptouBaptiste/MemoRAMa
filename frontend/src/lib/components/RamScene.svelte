@@ -11,9 +11,14 @@
 		onfilming: (active: boolean) => void;
 		/** WebGL indisponible : la page repasse sur la barrette CSS. */
 		onunavailable: () => void;
+		/**
+		 * Change quand la page deplace la barrette sans la redimensionner (la console grandit) :
+		 * le ResizeObserver ne voit pas un deplacement, la scene se recale ici.
+		 */
+		reflow: number;
 	};
 
-	let { occupied, current, onselect, onfilming, onunavailable }: Props = $props();
+	let { occupied, current, onselect, onfilming, onunavailable, reflow }: Props = $props();
 
 	const MAX_PIXEL_RATIO = 2;
 	const BLOOM = { strength: 0.7, radius: 0.45, threshold: 0.82 } as const;
@@ -22,6 +27,7 @@
 	let slot = $state<HTMLElement>();
 	let ram = $state<RamScene>();
 	let requestRender = () => {};
+	let relayout = () => {};
 	let previous: number | null = null;
 
 	// Charge three.js a la demande : la page s'affiche sans attendre ce gros module
@@ -103,9 +109,11 @@
 		observer.observe(target);
 		addEventListener('resize', layout);
 		ram = scene;
+		relayout = layout;
 		layout();
 
 		return () => {
+			relayout = () => {};
 			cancelAnimationFrame(frameId);
 			observer.disconnect();
 			removeEventListener('resize', layout);
@@ -145,6 +153,11 @@
 		}
 		previous = to;
 		requestRender();
+	});
+
+	$effect(() => {
+		void reflow;
+		relayout();
 	});
 
 	const toScreen = (event: MouseEvent) => [
