@@ -16,7 +16,9 @@ fn port() -> u16 {
 #[tokio::main]
 async fn main() -> ExitCode {
     if env::args().nth(1).as_deref() == Some("healthcheck") {
-        return if healthcheck::probe(port()).await {
+        let path = env::args().nth(2);
+        let path = path.as_deref().unwrap_or(healthcheck::HEALTH_PATH);
+        return if healthcheck::probe(port(), path).await {
             ExitCode::SUCCESS
         } else {
             ExitCode::FAILURE
