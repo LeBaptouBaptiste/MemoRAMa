@@ -18,10 +18,13 @@
 		"coverage": "vitest run --coverage"
 	},
 	"devDependencies": {
+		"@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
+		"@fontsource-variable/martian-mono": "^5.3.0",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^24.19.2",
+		"@types/three": "^0.187.0",
 		"@vitest/coverage-v8": "^5.1.1",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
@@ -29,5 +32,8 @@
 		"vite": "^8.3.8",
 		"vitest": "^5.1.1"
 	},
-	"license": "AGPL-3.0-only"
+	"license": "AGPL-3.0-only",
+	"dependencies": {
+		"three": "^0.187.0"
+	}
 }

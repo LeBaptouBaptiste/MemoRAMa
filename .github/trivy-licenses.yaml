@@ -38,6 +38,10 @@ license:
     - Python-2.0
     - Unlicense
     - CC0-1.0
+    # Polices (Martian Mono, Atkinson Hyperlegible Next) : licence libre pour la FSF. Son
+    # incompatibilite GPL vise la fusion de code ; une police servie a cote du programme est une
+    # oeuvre distincte (agregation), sans effet sur la licence du projet. Valide le 04/12/2026.
+    - OFL-1.1
     - CC-BY-4.0
     # Copyleft compatibles GPLv3/AGPLv3
     # MPL-2.0 : sauf mention « Incompatible With Secondary Licenses » dans le paquet

@@ -71,3 +71,20 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src \
             "$TRIVY_IMAGE" fs --config .github/trivy-licenses.yaml .
+
+  # Jidoka : tant que le Quality Gate SonarCloud de main est rouge, la ligne est arretee et rien
+  # ne se merge. Le scan lui-meme reste celui du workflow Toyota, qui ne tourne que sur main.
+  quality-gate:
+    name: Quality Gate SonarCloud (main)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SONAR_PROJECT: LeBaptouBaptiste_MemoRAMa
+    steps:
+      - name: Verifier le Quality Gate de main
+        run: |
+          status=$(curl -fsS --retry 3 \
+            "https://sonarcloud.io/api/qualitygates/project_status?projectKey=${SONAR_PROJECT}" \
+            | jq -r '.projectStatus.status')
+          echo "Quality Gate de main : ${status}"
+          test "${status}" = "OK"
