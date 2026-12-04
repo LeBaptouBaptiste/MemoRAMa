@@ -161,6 +161,24 @@ fn allocate(
     Ok(address)
 }
 
+/// MALLOC au nom de `user` : valide l'invention, l'alloue et renvoie la case creee.
+pub async fn malloc_as(
+    state: &AppState,
+    user: &CurrentUser,
+    new: NewCell,
+) -> Result<CellDetail, Problem> {
+    let wanted = new.address.as_deref().map(ram_address).transpose()?;
+    let now = now_s();
+    let cell = new.into_cell(&user.username, now)?;
+    let shown = cell.clone();
+    let address = state
+        .store
+        .update(|data| allocate(data, cell, wanted, user, now))
+        .await?;
+    tracing::info!(cell = %address, "allocated");
+    Ok(ram_cell(address, &shown, Some(user), now))
+}
+
 /// MALLOC : POST /api/cells
 pub async fn malloc(
     State(state): State<AppState>,
@@ -168,28 +186,13 @@ pub async fn malloc(
     body: Result<Json<NewCell>, JsonRejection>,
 ) -> Result<(StatusCode, Json<CellDetail>), Problem> {
     let Json(new) = body?;
-    let wanted = new.address.as_deref().map(ram_address).transpose()?;
-    let now = now_s();
-    let cell = new.into_cell(&user.username, now)?;
-    let shown = cell.clone();
-    let address = state
-        .store
-        .update(|data| allocate(data, cell, wanted, &user, now))
-        .await?;
-    tracing::info!(cell = %address, "allocated");
-    Ok((
-        StatusCode::CREATED,
-        Json(ram_cell(address, &shown, Some(&user), now)),
-    ))
+    let cell = malloc_as(&state, &user, new).await?;
+    Ok((StatusCode::CREATED, Json(cell)))
 }
 
-/// FREE : DELETE /api/cells/{address}, par l'auteur ou un moderateur.
-pub async fn free(
-    State(state): State<AppState>,
-    user: CurrentUser,
-    Path(raw): Path<String>,
-) -> Result<StatusCode, Problem> {
-    let address = ram_address(&raw)?;
+/// FREE au nom de `user` : seul l'auteur de la case ou un moderateur la libere.
+pub async fn free_as(state: &AppState, user: &CurrentUser, raw: &str) -> Result<(), Problem> {
+    let address = ram_address(raw)?;
     state
         .store
         .update(|data| {
@@ -204,6 +207,16 @@ pub async fn free(
         })
         .await?;
     tracing::info!(cell = %address, moderation = user.admin, "freed");
+    Ok(())
+}
+
+/// FREE : DELETE /api/cells/{address}
+pub async fn free(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(raw): Path<String>,
+) -> Result<StatusCode, Problem> {
+    free_as(&state, &user, &raw).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

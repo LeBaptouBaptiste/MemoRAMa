@@ -143,12 +143,26 @@ fn empty(address: Address) -> Problem {
     Problem::not_found(format!("La case {address} est vide."))
 }
 
+/// Les cases visibles pour ce visiteur, ROM puis RAM.
+pub fn visible_cells(state: &AppState, viewer: Option<&CurrentUser>) -> Vec<CellDetail> {
+    all_cells(&state.store.read(), viewer, now_s())
+}
+
+/// La case visible a l'adresse `raw` (« 0x1F »), sinon 400 ou 404.
+pub fn lookup(
+    state: &AppState,
+    raw: &str,
+    viewer: Option<&CurrentUser>,
+) -> Result<CellDetail, Problem> {
+    let address = parse_address(raw)?;
+    find_cell(&state.store.read(), address, viewer, now_s()).ok_or_else(|| empty(address))
+}
+
 async fn list_cells(
     State(state): State<AppState>,
     viewer: Option<CurrentUser>,
 ) -> Json<Vec<CellSummary>> {
-    let data = state.store.read();
-    let cells = all_cells(&data, viewer.as_ref(), now_s());
+    let cells = visible_cells(&state, viewer.as_ref());
     Json(cells.into_iter().map(|detail| detail.cell).collect())
 }
 
@@ -157,11 +171,7 @@ async fn get_cell(
     viewer: Option<CurrentUser>,
     Path(raw): Path<String>,
 ) -> Result<Json<CellDetail>, Problem> {
-    let address = parse_address(&raw)?;
-    let data = state.store.read();
-    find_cell(&data, address, viewer.as_ref(), now_s())
-        .map(Json)
-        .ok_or_else(|| empty(address))
+    lookup(&state, &raw, viewer.as_ref()).map(Json)
 }
 
 async fn list_rooms() -> Json<&'static [Room]> {
