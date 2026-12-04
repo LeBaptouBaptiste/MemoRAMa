@@ -13,10 +13,11 @@ ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true
 
-# Image FROM scratch : le binaire sert de sonde
-HealthCmd=/memorama healthcheck
+# Image FROM scratch : le binaire sert de sonde. Forme tableau JSON obligatoire : une chaine simple
+# devient CMD-SHELL, lancee par /bin/sh, absent de l'image (sonde toujours en echec)
+HealthCmd=["/memorama", "healthcheck"]
 HealthInterval=30s
-HealthStartupCmd=/memorama healthcheck
+HealthStartupCmd=["/memorama", "healthcheck"]
 HealthStartupInterval=2s
 HealthOnFailure=kill
 Notify=healthy
