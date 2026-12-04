@@ -1,6 +1,7 @@
 pub mod address;
 pub mod ram;
 pub mod rom;
+pub mod text;
 
 use axum::{Json, Router, extract::Path, extract::State, middleware, routing::get, routing::post};
 use serde::Serialize;
@@ -109,6 +110,30 @@ fn ram_cells<'a>(
         .map(move |(&index, cell)| ram_cell(Address(index), cell, viewer, now_s))
 }
 
+/// Toutes les cases visibles, ROM puis RAM, par adresse croissante.
+fn all_cells(data: &Data, viewer: Option<&CurrentUser>, now_s: u64) -> Vec<CellDetail> {
+    rom_cells()
+        .map(|(address, entry)| rom_cell(address, entry))
+        .chain(ram_cells(data, viewer, now_s))
+        .collect()
+}
+
+/// Case visible a cette adresse ; None si elle est vide (ou masquee pour ce visiteur).
+fn find_cell(
+    data: &Data,
+    address: Address,
+    viewer: Option<&CurrentUser>,
+    now_s: u64,
+) -> Option<CellDetail> {
+    if let Some(entry) = ROM.get(usize::from(address.0)) {
+        return Some(rom_cell(address, entry));
+    }
+    data.cells
+        .get(&address.0)
+        .filter(|cell| visible(cell, viewer, now_s))
+        .map(|cell| ram_cell(address, cell, viewer, now_s))
+}
+
 pub fn parse_address(raw: &str) -> Result<Address, Problem> {
     Address::parse(raw)
         .ok_or_else(|| Problem::bad_request("Adresse attendue en hexadécimal, de 0x00 à 0xFF."))
@@ -122,14 +147,9 @@ async fn list_cells(
     State(state): State<AppState>,
     viewer: Option<CurrentUser>,
 ) -> Json<Vec<CellSummary>> {
-    let now = now_s();
     let data = state.store.read();
-    let cells = rom_cells()
-        .map(|(address, entry)| rom_cell(address, entry))
-        .chain(ram_cells(&data, viewer.as_ref(), now))
-        .map(|detail| detail.cell)
-        .collect();
-    Json(cells)
+    let cells = all_cells(&data, viewer.as_ref(), now_s());
+    Json(cells.into_iter().map(|detail| detail.cell).collect())
 }
 
 async fn get_cell(
@@ -138,15 +158,9 @@ async fn get_cell(
     Path(raw): Path<String>,
 ) -> Result<Json<CellDetail>, Problem> {
     let address = parse_address(&raw)?;
-    if let Some(entry) = ROM.get(usize::from(address.0)) {
-        return Ok(Json(rom_cell(address, entry)));
-    }
-    let now = now_s();
     let data = state.store.read();
-    data.cells
-        .get(&address.0)
-        .filter(|cell| visible(cell, viewer.as_ref(), now))
-        .map(|cell| Json(ram_cell(address, cell, viewer.as_ref(), now)))
+    find_cell(&data, address, viewer.as_ref(), now_s())
+        .map(Json)
         .ok_or_else(|| empty(address))
 }
 

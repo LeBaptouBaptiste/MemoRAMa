@@ -10,7 +10,7 @@ describe('parseCommand', () => {
 		});
 	});
 
-	it.each(['INC', 'dec', 'Rnd', 'HELP'])('parses %s without operand', (input) => {
+	it.each(['INC', 'dec', 'Rnd', 'malloc', 'Free', 'HELP'])('parses %s without operand', (input) => {
 		expect(parseCommand(input)).toEqual({ ok: true, command: { op: input.toUpperCase() } });
 	});
 
@@ -56,8 +56,8 @@ describe('execute', () => {
 		expect(run({ op: 'DEC' })).toBe(0x00);
 	});
 
-	it('stays put on HELP', () => {
-		expect(run({ op: 'HELP' })).toBe(0x02);
+	it.each(['HELP', 'MALLOC', 'FREE'] as const)('stays put on %s', (op) => {
+		expect(run({ op })).toBe(0x02);
 	});
 
 	it('picks a random cell other than the current one', () => {
