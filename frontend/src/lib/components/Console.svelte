@@ -2,7 +2,7 @@
 	import { formatAddress } from '#lib/address.ts';
 	import {
 		execute,
-		HELP_TEXT,
+		helpText,
 		isProgramCommand,
 		parseCommand,
 		type ProgramCommand
@@ -47,7 +47,7 @@
 		}
 		input = '';
 		if (parsed.command.op === 'HELP') {
-			onmessage(HELP_TEXT);
+			onmessage(helpText(parsed.command.topic));
 			return;
 		}
 		if (isProgramCommand(parsed.command)) {
