@@ -1,7 +1,14 @@
-use serde::Serialize;
+use std::ops::RangeInclusive;
+
+use serde::{Deserialize, Serialize};
+
+/// Annees couvertes par le musee.
+pub const MUSEUM_YEARS: RangeInclusive<u16> = 2006..=2046;
+/// Annee du musee : avant, des reussites averees ; apres, des souvenirs du futur.
+pub const MUSEUM_YEAR: u16 = 2026;
 
 /// Salle thematique du musee.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Room {
     Energy,
@@ -31,6 +38,16 @@ impl Room {
 pub enum Era {
     Past,
     Future,
+}
+
+impl Era {
+    pub fn of(year: u16) -> Self {
+        if year > MUSEUM_YEAR {
+            Self::Future
+        } else {
+            Self::Past
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -306,8 +323,6 @@ mod tests {
     use super::*;
     use crate::cells::address::RAM_START;
 
-    /// Annee du musee : avant, des reussites averees ; apres, des souvenirs du futur.
-    const MUSEUM_YEAR: u16 = 2026;
     const ROM_SIZE: usize = 34;
 
     #[test]
@@ -319,7 +334,7 @@ mod tests {
     #[test]
     fn rom_years_stay_in_the_museum_range() {
         for entry in ROM {
-            assert!((2006..=2046).contains(&entry.year), "{}", entry.title);
+            assert!(MUSEUM_YEARS.contains(&entry.year), "{}", entry.title);
         }
     }
 
@@ -331,8 +346,7 @@ mod tests {
     #[test]
     fn era_matches_the_year() {
         for entry in ROM {
-            let future = entry.year > MUSEUM_YEAR;
-            assert_eq!(entry.era == Era::Future, future, "{}", entry.title);
+            assert_eq!(entry.era, Era::of(entry.year), "{}", entry.title);
         }
     }
 
