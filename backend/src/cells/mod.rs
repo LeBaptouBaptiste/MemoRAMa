@@ -20,12 +20,12 @@ use rom::{Era, ROM, RomEntry, Room};
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CellSummary {
-    address: Address,
-    zone: Zone,
-    title: String,
-    year: u16,
-    room: Room,
-    era: Era,
+    pub(crate) address: Address,
+    pub(crate) zone: Zone,
+    pub(crate) title: String,
+    pub(crate) year: u16,
+    pub(crate) room: Room,
+    pub(crate) era: Era,
     #[serde(flatten)]
     ram: Option<RamMeta>,
 }
@@ -44,8 +44,8 @@ pub struct RamMeta {
 #[serde(rename_all = "camelCase")]
 pub struct CellDetail {
     #[serde(flatten)]
-    cell: CellSummary,
-    summary: String,
+    pub(crate) cell: CellSummary,
+    pub(crate) summary: String,
 }
 
 fn rom_cell(address: Address, entry: &RomEntry) -> CellDetail {

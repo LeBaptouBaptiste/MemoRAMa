@@ -70,6 +70,13 @@ impl Problem {
     }
 }
 
+/// Le detail seul, deja redige pour l'utilisateur (reponses des outils MCP).
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.detail)
+    }
+}
+
 impl From<JsonRejection> for Problem {
     fn from(rejection: JsonRejection) -> Self {
         // Corps trop gros : 413 ; JSON illisible ou champ invalide : 400 comme les autres validations

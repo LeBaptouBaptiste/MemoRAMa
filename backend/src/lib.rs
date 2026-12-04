@@ -1,6 +1,7 @@
 mod accounts;
 mod cells;
 pub mod healthcheck;
+mod mcp;
 mod problem;
 mod rate_limit;
 mod state;
@@ -13,7 +14,7 @@ use serde::Serialize;
 pub use state::{AppState, now_s};
 
 /// Une invention tient en quelques centaines d'octets : inutile d'accepter plus.
-const MAX_BODY_BYTES: usize = 16 * 1024;
+pub(crate) const MAX_BODY_BYTES: usize = 16 * 1024;
 
 #[derive(Serialize)]
 struct Health {
@@ -44,6 +45,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/info", get(info))
         .merge(accounts::routes(&state))
         .merge(cells::routes(&state))
+        .merge(mcp::routes(&state))
         .fallback(cells::text::page)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
