@@ -39,6 +39,27 @@ cd frontend && npm ci && npm run dev       # http://localhost:5173, /api et /hea
 
 Tests : `cd backend && cargo test` · `cd frontend && npm run check && npm run coverage`.
 
+## Brancher une IA (MCP)
+
+Le binaire sert un serveur MCP (Streamable HTTP, sans session) sur `/mcp`, avec six outils :
+
+- **Lecture libre** : `list_cells` (filtres salle, époque, zone), `search_cells` (mots-clés, accents ignorés),
+  `get_cell`.
+- **Écriture** : `create_cell`, `update_cell`, `delete_cell`, au nom du compte réservé `assistant`, avec le quota (3
+  cases) et les règles de contenu du site. `delete_cell` ne supprime rien sans `confirm: true`, à n'envoyer qu'après
+  l'accord de l'utilisateur.
+
+L'écriture demande le jeton `MCP_TOKEN` (32 caractères au moins) dans l'en-tête `Authorization: Bearer`. Sans
+`MCP_TOKEN`, le serveur reste en lecture seule. Une requête qui porte un en-tête `Origin` (donc un navigateur) est
+refusée.
+
+```sh
+mkdir -p secrets && openssl rand -hex 24 > secrets/mcp-token    # secrets/ : ni commité, ni envoyé au build
+MCP_TOKEN="$(cat secrets/mcp-token)" docker run --rm -e MCP_TOKEN -p 18080:8080 local/memorama:dev
+claude mcp add --transport http memorama http://localhost:18080/mcp   --header "Authorization: Bearer $(cat secrets/mcp-token)"
+npx @modelcontextprotocol/inspector                               # Streamable HTTP, http://localhost:18080/mcp
+```
+
 ## Déployer
 
 On travaille sur `dev` et on ouvre régulièrement une **PR `dev` → `main`**. La PR lance `ci.yml` et `checks.yml` (runners GitHub) et

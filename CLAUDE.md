@@ -76,6 +76,10 @@ curl localhost:18080/health
 # Défi dRAMe : image lancée sans réseau, en lecture seule, sans capability, sous son budget de taille
 MSYS_NO_PATHCONV=1 sh scripts/offline-test.sh       # doit finir par « OK »
 
+# Serveur MCP sur le conteneur de test : jeton local dans secrets/ (ignoré par git et par le build)
+MCP_TOKEN="$(cat secrets/mcp-token)" docker run -d --name memorama-dev -e MCP_TOKEN -p 127.0.0.1:18080:8080 local/memorama:dev
+claude mcp add --transport http memorama http://localhost:18080/mcp --header "Authorization: Bearer $(cat secrets/mcp-token)"
+
 # Scan de l'image comme la CI (template ContainerMaxxing) : build + Trivy + Dockle, doit finir par « OK »
 sh scripts/scan.sh                                  # rapports dans reports/ (non commités)
 
@@ -100,6 +104,7 @@ MemoRAMa/
 |  |-- src/main.rs                  # bind PORT, arrêt propre, sous-commande `healthcheck`
 |  |-- src/lib.rs                   # app() : Router (routes /health, /api/...)
 |  |-- src/static_files.rs          # front embarqué, fallback SPA sur index.html, 404 sous /api
+|  |-- src/mcp.rs                   # serveur MCP (rmcp, Streamable HTTP sans session) sur /mcp
 |  |-- src/healthcheck.rs           # sonde HTTP (l'image scratch n'a ni curl ni wget)
 |  `-- tests/                       # tests d'intégration du Router
 |-- frontend/
@@ -137,6 +142,8 @@ MemoRAMa/
 | `PORT` | image (`8080`) | Port d'écoute du binaire |
 | `DATA_DIR` | image (`/data`) | Répertoire des données persistantes (volume `memorama-data`) |
 | `RUST_LOG` | quadlet / shell | Niveau de log (`tracing-subscriber`) |
+| `ADMIN_PASSWORD` | secret podman / shell | Mot de passe du compte de modération `admin` (créé au démarrage) ; absent = pas de modérateur |
+| `MCP_TOKEN` | secret podman / shell | Jeton (32 caractères au moins) qui ouvre l'écriture par MCP au compte réservé `assistant` ; absent = MCP en lecture seule |
 
 - **Jamais committés** : vrai mot de passe, token, clé. Les secrets de prod passent par les secrets GitHub et podman.
 
