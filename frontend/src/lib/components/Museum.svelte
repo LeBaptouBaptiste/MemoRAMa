@@ -2,11 +2,24 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { formatAddress, parseAddress } from '#lib/address.ts';
-	import { getCell, getCells, type CellDetail, type CellSummary } from '#lib/api.ts';
+	import {
+		free,
+		getCell,
+		getCells,
+		getMe,
+		logout,
+		report,
+		type CellDetail,
+		type CellSummary,
+		type Me
+	} from '#lib/api.ts';
 	import { bootMessage, execute } from '#lib/console.ts';
+	import { cellActions, formatTtl, freeRefusal, mallocRefusal } from '#lib/ram.ts';
 	import { SIGNAL_MS } from '#lib/motion.ts';
 	import { TRIP_REVEAL_MS } from '#lib/scene-layout.ts';
+	import AccountDialog from '#lib/components/AccountDialog.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import MallocDialog from '#lib/components/MallocDialog.svelte';
 	import Console from '#lib/components/Console.svelte';
 	import MemoryModule from '#lib/components/MemoryModule.svelte';
 	import RamScene from '#lib/components/RamScene.svelte';
@@ -17,6 +30,16 @@
 	let detail = $state<CellDetail | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let me = $state<Me | null>(null);
+	let dialog = $state<'account' | 'malloc' | null>(null);
+	// Reponse de la console, aussi utilisee pour le retour des boutons d'action
+	let notice = $state<string | null>(null);
+	// Incremente apres chaque ecriture : recharge la barrette et la fiche
+	let version = $state(0);
+	// Le visiteur a demande MALLOC sans etre connecte : on enchaine apres la connexion
+	let mallocAfterLogin = false;
+
+	const available = $derived(cellActions(address, detail, me));
 
 	const occupied = $derived(
 		cells.map((cell) => parseAddress(cell.address)).filter((a): a is number => a !== null)
@@ -39,6 +62,13 @@
 	const showError = (e: unknown) => (error = e instanceof Error ? e.message : String(e));
 
 	onMount(() => {
+		getMe()
+			.then((visitor) => (me = visitor))
+			.catch(showError);
+	});
+
+	$effect(() => {
+		void version;
 		getCells()
 			.then((list) => (cells = list))
 			.catch(showError);
@@ -46,6 +76,7 @@
 
 	$effect(() => {
 		const target = address;
+		void version;
 		let cancelled = false;
 		loading = true;
 		getCell(formatAddress(target))
@@ -67,8 +98,75 @@
 
 	const run = (op: 'INC' | 'DEC' | 'RND') => navigate(execute({ op }, address, occupied));
 
+	const problemText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+	async function refreshMe() {
+		me = await getMe().catch(() => me);
+	}
+
+	function openMalloc(): string {
+		const refusal = mallocRefusal(available, address);
+		if (refusal) return refusal;
+		if (available.includes('login')) {
+			mallocAfterLogin = true;
+			dialog = 'account';
+			return 'Connectez-vous, puis rangez votre invention.';
+		}
+		dialog = 'malloc';
+		return `Décrivez votre invention : elle ira en ${formatAddress(address)}.`;
+	}
+
+	async function freeCell(): Promise<string> {
+		const refusal = freeRefusal(available, address);
+		if (refusal) return refusal;
+		try {
+			await free(formatAddress(address));
+			notice = `${formatAddress(address)} est libre à nouveau.`;
+			version++;
+			await refreshMe();
+			return notice;
+		} catch (e) {
+			notice = problemText(e);
+			return notice;
+		}
+	}
+
+	async function reportCell() {
+		try {
+			await report(formatAddress(address));
+			notice = 'Merci : la modération est prévenue. Au troisième signalement, la case est masquée.';
+		} catch (e) {
+			notice = problemText(e);
+		}
+	}
+
+	function onSignedIn(visitor: Me) {
+		me = visitor;
+		dialog = mallocAfterLogin && cellActions(address, detail, visitor).includes('malloc') ? 'malloc' : null;
+		mallocAfterLogin = false;
+		version++;
+	}
+
+	function onAllocated(cell: CellDetail) {
+		dialog = null;
+		version++;
+		void refreshMe().then(() => {
+			notice = `${cell.title} est rangée en ${cell.address}. La case sera libérée ${formatTtl(cell.expiresInS ?? 0)}.`;
+		});
+	}
+
+	async function signOut() {
+		try {
+			await logout();
+			me = null;
+			version++;
+		} catch (e) {
+			showError(e);
+		}
+	}
+
 	function onKeydown(event: KeyboardEvent) {
-		if (event.target instanceof HTMLInputElement) return;
+		if (dialog || (event.target instanceof Element && event.target.closest('input, textarea, select'))) return;
 		if (event.key === 'ArrowRight') run('INC');
 		if (event.key === 'ArrowLeft') run('DEC');
 	}
@@ -80,6 +178,14 @@
 	<div class="page" class:filming>
 		<header class="masthead">
 			<h1>MemoRAMa</h1>
+			<div class="visitor">
+				{#if me}
+					<span>{me.username}{me.admin ? ' (modération)' : ''} · {me.cellsUsed}/{me.quota} cases</span>
+					<button type="button" class="secondary" onclick={signOut}>Se déconnecter</button>
+				{:else}
+					<button type="button" class="secondary" onclick={() => (dialog = 'account')}>Se connecter</button>
+				{/if}
+			</div>
 			<p class="tagline">
 				Quarante ans d'inventions humaines, de 2006 à 2046, chacune rangée dans sa case mémoire.
 				Promenez-vous : chaque contact doré en bas de l'écran est une histoire.
@@ -92,7 +198,26 @@
 		</header>
 	
 		<main class="exhibit" aria-busy={loading}>
-			<Chip {address} cell={detail} {revealDelay} />
+			<Chip {address} cell={detail} {revealDelay}>
+				{#snippet actions()}
+					{#if available.length > 0}
+						<div class="cell-actions">
+							{#if available.includes('malloc') || available.includes('login')}
+								<button type="button" class="primary" onclick={openMalloc}>MALLOC : y ranger mon invention</button>
+							{/if}
+							{#if available.includes('quota-full')}
+								<p>Vos {me?.quota} cases sont occupées : libérez-en une pour ranger une nouvelle invention.</p>
+							{/if}
+							{#if available.includes('free')}
+								<button type="button" class="secondary" onclick={freeCell}>FREE : libérer la case</button>
+							{/if}
+							{#if available.includes('report')}
+								<button type="button" class="secondary" onclick={reportCell}>Signaler</button>
+							{/if}
+						</div>
+					{/if}
+				{/snippet}
+			</Chip>
 		</main>
 	
 		<div class="module-slot">
@@ -119,10 +244,27 @@
 					Suivante
 				</button>
 			</div>
-			<Console current={address} {occupied} {boot} onnavigate={navigate} />
+			<Console
+				current={address}
+				{occupied}
+				message={notice}
+				{boot}
+				onmessage={(text) => (notice = text)}
+				onnavigate={navigate}
+				onmalloc={openMalloc}
+				onfree={freeCell}
+			/>
 		</section>
 	</div>
 </div>
+
+<AccountDialog open={dialog === 'account'} onclose={() => (dialog = null)} onsignedin={onSignedIn} />
+<MallocDialog
+	open={dialog === 'malloc'}
+	{address}
+	onclose={() => (dialog = null)}
+	onallocated={onAllocated}
+/>
 
 <style>
 	/* Un seul ecran, sans defilement */
@@ -170,8 +312,32 @@
 		color: var(--accent);
 	}
 
+	.visitor {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-left: auto;
+		order: 1;
+		color: var(--ink-soft);
+		font-size: 0.95rem;
+	}
+
+	.cell-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		margin-top: 0.9rem;
+	}
+
+	.cell-actions p {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--ink-soft);
+	}
+
 	.tagline {
-		max-width: 40rem;
+		max-width: 30rem;
 		margin: 0;
 		color: var(--ink-soft);
 		font-size: 1rem;
