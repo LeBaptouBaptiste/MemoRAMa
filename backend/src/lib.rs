@@ -44,7 +44,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/info", get(info))
         .merge(accounts::routes(&state))
         .merge(cells::routes(&state))
-        .fallback(static_files::serve)
+        .fallback(cells::text::page)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
 }

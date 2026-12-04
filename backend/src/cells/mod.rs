@@ -1,6 +1,7 @@
 pub mod address;
 pub mod ram;
 pub mod rom;
+pub mod text;
 
 use axum::{Json, Router, extract::Path, extract::State, middleware, routing::get, routing::post};
 use serde::Serialize;
