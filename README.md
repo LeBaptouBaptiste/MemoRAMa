@@ -2,7 +2,8 @@
 
 Le musée des réussites de l'Humanité (2006-2046), rangé dans une barrette de RAM : chaque case mémoire contient une
 invention. La zone **ROM** expose les réussites permanentes du musée ; en zone **RAM**, les visiteurs font `MALLOC`
-pour exposer leur propre invention pendant une durée limitée, puis `FREE`.
+pour exposer leur propre invention pendant une durée limitée, puis `FREE`. Des visites guidées, sous forme de
+programmes (`LS`, `RUN SANTE`, `STEP`, `HALT`), parcourent les salles case par case.
 
 **Stack** : **Rust** (Axum, tokio, tower) · **SvelteKit** (Svelte 5, TS) en SPA **embarquée dans le binaire** ·
 image `FROM scratch` (~2 Mo) · **Podman Quadlet** rootless sur phobos derrière NPM · **GitHub Actions**.
