@@ -79,8 +79,9 @@ npx @modelcontextprotocol/inspector                               # Streamable H
 
 ## Déployer
 
-On travaille sur `dev` et on ouvre régulièrement une **PR `dev` → `main`**. La PR lance `ci.yml` et `checks.yml` (runners GitHub) et
-l'analyse SonarCloud ; `main` n'accepte le merge que si le **Quality Gate** est vert.
+Chaque changement part d'une branche créée depuis `main` (`feat/...`, `fix/...`, `docs/...`, `ci/...`), une branche
+par PR, mergée par *merge commit*. La PR lance `ci.yml` et `checks.yml` (runners GitHub) et l'analyse SonarCloud ;
+`main` n'accepte le merge que si le **Quality Gate** est vert. On ne pousse jamais directement sur `main`.
 
 Le merge lance `deploy.yml` sur le runner auto-hébergé de **phobos** (label `phobos`, utilisateur non-root), qui exécute
 `deploy/deploy.sh` **en local** : `podman build`, installation des quadlets dans `~/.config/containers/systemd/`,
@@ -95,6 +96,11 @@ Exposition : NPM (beacon) → `172.22.0.1:12046` → conteneur `:8080`.
 2. Enregistrer le runner GitHub Actions de ce dépôt avec le label `phobos`, en service.
 3. Dans GitHub, *Settings → Actions → General* : exiger l'approbation des workflows des contributeurs extérieurs
    (dépôt public). `deploy.yml` ne réagit qu'aux pushs sur `main` et au lancement manuel.
+4. Facultatif : pour ouvrir l'écriture par MCP et la modération, créer les secrets Podman de l'utilisateur du runner
+   (`printf '%s' "$jeton" | podman secret create memorama-mcp -`, idem `memorama-admin`), puis ajouter par PR à
+   `deploy/quadlet/memorama.container` les lignes `Secret=memorama-mcp,type=env,target=MCP_TOKEN` et
+   `Secret=memorama-admin,type=env,target=ADMIN_PASSWORD`. Le quadlet est réinstallé à chaque déploiement : une
+   modification faite sur place serait écrasée.
 
 Le premier merge sur `main` installe et démarre le service. Retour arrière d'urgence : relancer `deploy.yml`
 (*Run workflow*) sur un commit précédent de `main`.
