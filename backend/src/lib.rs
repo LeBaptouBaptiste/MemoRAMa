@@ -4,11 +4,12 @@ pub mod healthcheck;
 mod mcp;
 mod problem;
 mod rate_limit;
+mod security_headers;
 mod state;
 mod static_files;
 mod store;
 
-use axum::{Json, Router, extract::DefaultBodyLimit, routing::get};
+use axum::{Json, Router, extract::DefaultBodyLimit, middleware, routing::get};
 use serde::Serialize;
 
 pub use state::{AppState, now_s};
@@ -48,5 +49,6 @@ pub fn app(state: AppState) -> Router {
         .merge(mcp::routes(&state))
         .fallback(cells::text::page)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(middleware::map_response(security_headers::add))
         .with_state(state)
 }
