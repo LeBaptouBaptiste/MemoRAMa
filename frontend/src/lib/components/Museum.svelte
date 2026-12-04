@@ -4,18 +4,12 @@
 	import { formatAddress, parseAddress } from '#lib/address.ts';
 	import { getCell, getCells, type CellDetail, type CellSummary } from '#lib/api.ts';
 	import { bootMessage, execute } from '#lib/console.ts';
-	import {
-		cameraShot,
-		INFO_AT_MS,
-		ZOOM_MS,
-		ZOOM_OUT_AT_MS,
-		type Point,
-		type Rect,
-		type Shot
-	} from '#lib/motion.ts';
+	import { SIGNAL_MS } from '#lib/motion.ts';
+	import { TRIP_REVEAL_MS } from '#lib/scene-layout.ts';
 	import Chip from '#lib/components/Chip.svelte';
 	import Console from '#lib/components/Console.svelte';
 	import MemoryModule from '#lib/components/MemoryModule.svelte';
+	import RamScene from '#lib/components/RamScene.svelte';
 
 	let { address }: { address: number } = $props();
 
@@ -29,27 +23,18 @@
 	);
 	const boot = $derived(bootMessage(cells.map((cell) => cell.zone)));
 
-	let pageEl = $state<HTMLElement>();
-	let shot = $state<Shot | null>(null);
-	// Garde le point de zoom apres le plan, pour que le dezoom reparte du meme endroit
-	let focus = $state<Point>({ x: 0, y: 0 });
+	// Barrette 3D (WebGL) par defaut ; barrette CSS si le mouvement est reduit ou WebGL absent
+	let use3d = $state(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+	let filming = $state(false);
 	let revealDelay = $state(0);
-	let zoomOutTimer: ReturnType<typeof setTimeout> | undefined;
-	const cameraTransform = $derived(
-		shot ? `translate(${shot.shift.x}px, ${shot.shift.y}px) scale(${shot.scale})` : undefined
-	);
+	let visited: number | null = null;
 
-	function onSignal(from: Rect, to: Rect, module: Rect) {
-		revealDelay = INFO_AT_MS;
-		if (!shot && pageEl) {
-			shot = cameraShot(from, to, module, pageEl.getBoundingClientRect());
-			focus = shot.origin;
-		}
-		clearTimeout(zoomOutTimer);
-		zoomOutTimer = setTimeout(() => (shot = null), ZOOM_OUT_AT_MS);
-	}
-
-	$effect(() => () => clearTimeout(zoomOutTimer));
+	// Apres un changement de case, la fiche attend la fin de l'animation pour se reveler
+	$effect(() => {
+		const target = address;
+		if (visited !== null && visited !== target) revealDelay = use3d ? TRIP_REVEAL_MS : SIGNAL_MS;
+		visited = target;
+	});
 
 	const showError = (e: unknown) => (error = e instanceof Error ? e.message : String(e));
 
@@ -92,14 +77,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="viewport">
-	<div
-		class="page"
-		class:filming={shot !== null}
-		bind:this={pageEl}
-		style:--zoom-ms="{ZOOM_MS}ms"
-		style:transform-origin="{focus.x}px {focus.y}px"
-		style:transform={cameraTransform}
-	>
+	<div class="page" class:filming>
 		<header class="masthead">
 			<h1>MemoRAMa</h1>
 			<p class="tagline">
@@ -118,7 +96,17 @@
 		</main>
 	
 		<div class="module-slot">
-			<MemoryModule {cells} current={address} onselect={navigate} onsignal={onSignal} />
+			{#if use3d}
+				<RamScene
+					{occupied}
+					current={address}
+					onselect={navigate}
+					onfilming={(active) => (filming = active)}
+					onunavailable={() => (use3d = false)}
+				/>
+			{:else}
+				<MemoryModule {cells} current={address} onselect={navigate} />
+			{/if}
 		</div>
 	
 		<section class="controls" aria-label="Pilotage de la visite">
@@ -137,7 +125,7 @@
 </div>
 
 <style>
-	/* La camera filme la page : en dehors du cadre, rien ne deborde */
+	/* Un seul ecran, sans defilement */
 	.viewport {
 		height: 100dvh;
 		overflow: hidden;
@@ -157,7 +145,6 @@
 			'controls controls';
 		gap: clamp(0.75rem, 2.5vh, 1.75rem) 3rem;
 		height: 100%;
-		transition: transform var(--zoom-ms) cubic-bezier(0.65, 0, 0.25, 1);
 		max-width: 76rem;
 		margin: 0 auto;
 		padding: clamp(1rem, 3vh, 2rem) clamp(1rem, 4vw, 3rem);
@@ -198,11 +185,25 @@
 		grid-area: module;
 	}
 
+	/* La barrette 3D est dessinee derriere la page : la page laisse passer le pointeur partout,
+	   sauf sur ses propres textes et commandes */
+	.page {
+		position: relative;
+		z-index: 1;
+		pointer-events: none;
+	}
+
+	.masthead,
+	.controls,
+	.exhibit :global(.sheet > *) {
+		pointer-events: auto;
+	}
+
 	/* Pendant le plan rapproche, seule la barrette reste visible */
 	.masthead,
 	.exhibit :global(.sheet > *),
 	.controls {
-		transition: opacity calc(var(--zoom-ms) * 0.6);
+		transition: opacity 0.35s;
 	}
 
 	.filming .masthead,

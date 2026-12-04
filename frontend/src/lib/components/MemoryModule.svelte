@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { CELL_COUNT, formatAddress, RAM_START } from '#lib/address.ts';
 	import type { CellSummary } from '#lib/api.ts';
-	import { SIGNAL_MS, signalPath, tilt, ZOOM_MS, type Point, type Rect } from '#lib/motion.ts';
+	import { SIGNAL_MS, signalPath, tilt, type Point } from '#lib/motion.ts';
 
 	type Props = {
 		cells: readonly CellSummary[];
 		current: number;
 		onselect: (address: number) => void;
-		/** Un signal part : contacts de depart et d'arrivee, et barrette, tels qu'affiches a l'ecran. */
-		onsignal: (from: Rect, to: Rect, module: Rect) => void;
 	};
 
 	type Trip = { id: number; path: string; end: Point; width: number; height: number };
 
-	let { cells, current, onselect, onsignal }: Props = $props();
+	let { cells, current, onselect }: Props = $props();
 
 	const BANK_SIZE = 32;
 	const MAX_TILT_DEG = 5;
@@ -77,18 +75,9 @@
 		if (!moduleEl) return;
 		if (previous !== null && previous !== to && !reducedMotion) {
 			trip = buildTrip(moduleEl, previous, to);
-			announce(moduleEl, previous, to);
 		}
 		previous = to;
 	});
-
-	function announce(root: HTMLElement, from: number, to: number) {
-		const pinBox = (address: number) =>
-			root.querySelector(`[data-pin="${address}"]`)?.getBoundingClientRect();
-		const fromBox = pinBox(from);
-		const toBox = pinBox(to);
-		if (fromBox && toBox) onsignal(fromBox, toBox, root.getBoundingClientRect());
-	}
 
 	function onPointerMove(event: PointerEvent) {
 		if (reducedMotion) return;
@@ -127,7 +116,6 @@
 		style:--lean-x="{lean.x}deg"
 		style:--lean-y="{lean.y}deg"
 		style:--signal-ms="{SIGNAL_MS}ms"
-		style:--zoom-ms="{ZOOM_MS}ms"
 	>
 		<div class="board" aria-hidden="true">
 			<p class="silk sticker">MemoRAMa 256 cases 2006-2046</p>
@@ -249,7 +237,7 @@
 	/* La puce s'allume quand le signal l'atteint */
 	.chip.lit {
 		color: var(--gold);
-		animation: power-up 0.6s calc(var(--zoom-ms) + var(--signal-ms)) both;
+		animation: power-up 0.6s var(--signal-ms) both;
 	}
 
 	@keyframes power-up {
@@ -355,8 +343,8 @@
 		stroke-width: 3;
 		stroke-dasharray: 1000;
 		animation:
-			draw var(--signal-ms) var(--zoom-ms) linear both,
-			fade 0.8s calc(var(--zoom-ms) + var(--signal-ms)) ease-in both;
+			draw var(--signal-ms) linear both,
+			fade 0.8s var(--signal-ms) ease-in both;
 	}
 
 	.pulse {
@@ -364,7 +352,7 @@
 		stroke-width: 6;
 		stroke-dasharray: 90 1100;
 		filter: drop-shadow(0 0 6px var(--gold)) drop-shadow(0 0 14px var(--gold));
-		animation: run var(--signal-ms) var(--zoom-ms) cubic-bezier(0.5, 0, 0.3, 1) both;
+		animation: run var(--signal-ms) cubic-bezier(0.5, 0, 0.3, 1) both;
 	}
 
 	.burst {
@@ -372,7 +360,7 @@
 		transform-box: fill-box;
 		transform-origin: center;
 		filter: drop-shadow(0 0 10px var(--gold));
-		animation: burst 0.6s calc(var(--zoom-ms) + var(--signal-ms)) ease-out both;
+		animation: burst 0.6s var(--signal-ms) ease-out both;
 	}
 
 	@keyframes draw {
