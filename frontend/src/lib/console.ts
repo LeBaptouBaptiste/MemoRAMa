@@ -1,14 +1,19 @@
-// Console facon assembleur : JMP 0x1F, INC, DEC, RND, MALLOC, FREE, HELP,
+// Console facon assembleur : JMP 0x1F, INC, DEC, RND, MALLOC, FREE, HELP, MALLOC HELP,
 // et les visites guidees : LS, RUN SANTE, STEP, HALT.
 import { parseAddress, stepOccupied } from './address.ts';
 import { random as defaultRandom } from './random.ts';
+import { MALLOC_HELP } from './ram.ts';
 
 export type Command =
 	| { readonly op: 'JMP'; readonly address: number }
 	| { readonly op: 'RUN'; readonly program: string }
+	| { readonly op: 'HELP'; readonly topic: HelpTopic | null }
 	| { readonly op: SimpleOp };
 
-const SIMPLE_OPS = ['INC', 'DEC', 'RND', 'MALLOC', 'FREE', 'HELP', 'LS', 'STEP', 'HALT'] as const;
+/** Instructions qui ont leur propre aide : MALLOC HELP (ou HELP MALLOC). */
+export type HelpTopic = 'MALLOC';
+
+const SIMPLE_OPS = ['INC', 'DEC', 'RND', 'MALLOC', 'FREE', 'LS', 'STEP', 'HALT'] as const;
 type SimpleOp = (typeof SIMPLE_OPS)[number];
 const isSimpleOp = (op: string): op is SimpleOp => (SIMPLE_OPS as readonly string[]).includes(op);
 
@@ -26,7 +31,7 @@ export type ParseResult =
 
 export const HELP_TEXT =
 	'JMP 0x1F pour sauter à une case, INC et DEC pour avancer ou reculer, RND pour vous laisser surprendre. ' +
-	'Sur une case libre de la RAM, MALLOC y range votre invention ; FREE libère la vôtre. ' +
+	'Sur une case libre de la RAM, MALLOC y range votre invention (MALLOC HELP explique comment) ; FREE libère la vôtre. ' +
 	'Visites guidées : LS liste les programmes, RUN SANTE en lance un, STEP avance, HALT arrête.';
 
 export function parseCommand(input: string): ParseResult {
@@ -45,6 +50,7 @@ export function parseCommand(input: string): ParseResult {
 			return fail('Quel programme ? Tapez LS pour la liste, puis RUN SANTE par exemple.');
 		return { ok: true, command: { op, program: operands[0] } };
 	}
+	if (op === 'HELP' || (op === 'MALLOC' && operands.length > 0)) return parseHelp(op, operands);
 	if (isSimpleOp(op)) {
 		if (operands.length > 0) return fail(`${op} se suffit à lui-même, sans argument.`);
 		return { ok: true, command: { op } };
@@ -92,6 +98,21 @@ function pickRandom(
 	const pool = others.length > 0 ? others : occupied;
 	if (pool.length === 0) return null;
 	return pool[Math.floor(random() * pool.length)];
+}
+
+/** HELP seul, ou l'aide d'une instruction dans un sens ou dans l'autre : MALLOC HELP, HELP MALLOC. */
+function parseHelp(op: string, operands: readonly string[]): ParseResult {
+	const words = [op, ...operands.map((word) => word.toUpperCase())].filter(
+		(word) => word !== 'HELP'
+	);
+	if (words.length === 0) return { ok: true, command: { op: 'HELP', topic: null } };
+	if (words.length === 1 && words[0] === 'MALLOC')
+		return { ok: true, command: { op: 'HELP', topic: 'MALLOC' } };
+	return fail('Tapez HELP, ou MALLOC HELP pour savoir comment exposer votre invention.');
+}
+
+export function helpText(topic: HelpTopic | null): string {
+	return topic === 'MALLOC' ? MALLOC_HELP : HELP_TEXT;
 }
 
 function fail(error: string): ParseResult {

@@ -3,7 +3,7 @@
 	import { malloc, type CellDetail, type Room } from '#lib/api.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import { ROOM_LABELS } from '#lib/labels.ts';
-	import { DEFAULT_TTL_S, TTL_CHOICES } from '#lib/ram.ts';
+	import { DEFAULT_TTL_S, FIRST_YEAR, LAST_YEAR, TTL_CHOICES } from '#lib/ram.ts';
 
 	type Props = {
 		open: boolean;
@@ -14,8 +14,6 @@
 
 	let { open, address, onclose, onallocated }: Props = $props();
 
-	const FIRST_YEAR = 2006;
-	const LAST_YEAR = 2046;
 	const ROOMS = Object.entries(ROOM_LABELS) as [Room, string][];
 
 	let title = $state('');
