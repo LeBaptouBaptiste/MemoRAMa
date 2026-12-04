@@ -56,6 +56,31 @@
 		white-space: nowrap;
 	}
 
+	/* Boutons d'action : plein pour l'action principale, contour pour les autres */
+	:global(:is(.primary, .secondary)) {
+		padding: 0.5rem 1rem;
+		border: 2px solid var(--accent);
+		border-radius: 999px;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	:global(.primary) {
+		background: var(--accent);
+		color: var(--paper);
+	}
+
+	:global(.secondary) {
+		background: transparent;
+		color: var(--accent);
+	}
+
+	:global(:is(.primary, .secondary):disabled) {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
 	:global(:focus-visible) {
 		outline: 3px solid var(--accent);
 		outline-offset: 3px;

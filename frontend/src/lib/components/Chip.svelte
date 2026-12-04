@@ -1,16 +1,27 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { formatAddress } from '#lib/address.ts';
 	import type { CellDetail } from '#lib/api.ts';
 	import Decode from '#lib/components/Decode.svelte';
 	import { ERA_LABELS, ROOM_LABELS } from '#lib/labels.ts';
 	import { cellIntro, timeFromNow } from '#lib/narration.ts';
+	import { formatTtl } from '#lib/ram.ts';
 
-	/** revealDelay : attente avant d'afficher la fiche, le temps de la cinematique (ms). */
-	type Props = { address: number; cell: CellDetail | null; revealDelay: number };
+	/**
+	 * revealDelay : attente avant d'afficher la fiche, le temps de la cinematique (ms).
+	 * actions : boutons offerts au visiteur sous le recit (MALLOC, FREE, signalement).
+	 */
+	type Props = { address: number; cell: CellDetail | null; revealDelay: number; actions?: Snippet };
 
-	let { address, cell, revealDelay }: Props = $props();
+	let { address, cell, revealDelay, actions }: Props = $props();
 
 	const currentYear = new Date().getUTCFullYear();
+
+	// Collection permanente en ROM ; en RAM, la patte dit quand la case sera liberee
+	const lastPin = (cell: CellDetail) =>
+		cell.expiresInS === undefined
+			? { name: 'Zone', value: 'Collection permanente' }
+			: { name: 'Libérée', value: formatTtl(cell.expiresInS) };
 	const EMPTY_TITLE = 'Case libre';
 
 	// Brochage de la puce : chaque patte porte une information de la fiche
@@ -20,7 +31,7 @@
 					{ name: 'Année', value: `${cell.year}, ${timeFromNow(cell.year, currentYear)}` },
 					{ name: 'Salle', value: ROOM_LABELS[cell.room] },
 					{ name: 'Nature', value: ERA_LABELS[cell.era] },
-					{ name: 'Zone', value: cell.zone === 'rom' ? 'Collection permanente' : 'Exposition temporaire' }
+					lastPin(cell)
 				]
 			: []
 	);
@@ -41,6 +52,7 @@
 					vôtre.
 				</p>
 			{/if}
+			{@render actions?.()}
 		</div>
 
 		{#if cell}
