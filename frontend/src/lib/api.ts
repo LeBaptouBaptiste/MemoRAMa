@@ -136,6 +136,11 @@ export const login = (credentials: Credentials, fetchFn: typeof fetch = fetch) =
 export const logout = (fetchFn: typeof fetch = fetch) =>
 	send<never>('DELETE', '/sessions/current', undefined, fetchFn);
 
+export type McpToken = { readonly token: string; readonly expiresInS: number };
+/** Jeton pour l'IA du visiteur connecte : elle ecrit en son nom sur /mcp. */
+export const createMcpToken = (fetchFn: typeof fetch = fetch) =>
+	sendFor<McpToken>('POST', '/mcp-tokens', undefined, fetchFn);
+
 /** MALLOC : range une invention dans une case RAM libre. */
 export const malloc = (cell: NewCell, fetchFn: typeof fetch = fetch) =>
 	sendFor<CellDetail>('POST', '/cells', cell, fetchFn);

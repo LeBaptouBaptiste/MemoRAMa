@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	ApiError,
+	createMcpToken,
 	free,
 	getCell,
 	getCells,
@@ -90,6 +91,13 @@ describe('writes', () => {
 			'/api/sessions',
 			expect.objectContaining({ method: 'POST' })
 		]);
+	});
+
+	it('asks for a token for the visitor AI', async () => {
+		const issued = { token: 'abc123', expiresInS: 604800 };
+		const fetchFn = json(issued);
+		await expect(createMcpToken(fetchFn)).resolves.toEqual(issued);
+		expect(fetchFn).toHaveBeenCalledWith('/api/mcp-tokens', { method: 'POST' });
 	});
 
 	it('surfaces the ProblemDetails detail to the visitor', async () => {

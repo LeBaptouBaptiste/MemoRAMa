@@ -24,7 +24,7 @@ scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seui
 
 | Défi | Où le voir |
 |---|---|
-| **IA qu'à demander** | Serveur MCP sur `/mcp` : lister, chercher, lire, ajouter, modifier et supprimer (avec confirmation) les inventions. Voir [Brancher une IA](#brancher-une-ia-mcp). |
+| **IA qu'à demander** | Serveur MCP sur `/mcp` : lister, chercher, lire, ajouter, modifier et supprimer (avec confirmation) les inventions. Chaque visiteur branche son IA avec « Connecter mon IA ». Voir [Brancher une IA](#brancher-une-ia-mcp). |
 | **curl-moi ça** | `curl <site>/0x1F` renvoie la fiche en texte, 80 colonnes, avec le dump hexa + ASCII de la case ; `curl <site>/` donne le sommaire. Même adresse que la page : `curl`, `wget` ou `Accept: text/plain` reçoivent le texte, un navigateur la page. |
 | **Développez façon TPS** | Workflow `appeler-tps-challenge.yml` tel que fourni, `main` protégée par le Quality Gate SonarCloud, couverture Vitest en LCOV (60 % exigés, plus de 95 % atteints), une petite PR par incrément et des commits réguliers. |
 | **dRAMe** | `ghcr.io/lebaptoubaptiste/memorama:main`, signée cosign : `FROM scratch` avec le seul binaire musl statique, 1,7 Mo à télécharger. `scripts/offline-test.sh` la lance sans réseau, en lecture seule, sans capability, et vérifie son budget de taille. |
@@ -62,13 +62,15 @@ Le binaire sert un serveur MCP (Streamable HTTP, sans session) sur `/mcp`, avec 
 
 - **Lecture libre** : `list_cells` (filtres salle, époque, zone), `search_cells` (mots-clés, accents ignorés),
   `get_cell`.
-- **Écriture** : `create_cell`, `update_cell`, `delete_cell`, au nom du compte réservé `assistant`, avec le quota (3
-  cases) et les règles de contenu du site. `delete_cell` ne supprime rien sans `confirm: true`, à n'envoyer qu'après
-  l'accord de l'utilisateur.
+- **Écriture** : `create_cell`, `update_cell`, `delete_cell`, au nom du visiteur dont le jeton accompagne la requête,
+  avec son quota (3 cases) et les règles de contenu du site. `delete_cell` ne supprime rien sans `confirm: true`, à
+  n'envoyer qu'après l'accord de l'utilisateur.
 
-L'écriture demande le jeton `MCP_TOKEN` (32 caractères au moins) dans l'en-tête `Authorization: Bearer`. Sans
-`MCP_TOKEN`, le serveur reste en lecture seule. Une requête qui porte un en-tête `Origin` (donc un navigateur) est
-refusée.
+**Chaque visiteur peut brancher son IA** : une fois connecté, le bouton « Connecter mon IA » crée un jeton personnel
+(`POST /api/mcp-tokens`, valable 7 jours, perdu si le serveur redémarre) et donne la commande `claude mcp add` toute
+prête. L'IA envoie ce jeton dans l'en-tête `Authorization: Bearer` et agit au nom du visiteur. Le jeton `MCP_TOKEN`
+(32 caractères au moins), s'il est configuré, fait écrire au nom du compte réservé `assistant`. Sans jeton, le MCP
+est en lecture seule. Une requête qui porte un en-tête `Origin` (donc un navigateur) est refusée.
 
 ```sh
 mkdir -p secrets && openssl rand -hex 24 > secrets/mcp-token    # secrets/ : ni commité, ni envoyé au build

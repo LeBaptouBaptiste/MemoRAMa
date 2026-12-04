@@ -192,7 +192,7 @@ async fn writes_need_the_token() {
     .await;
     assert!(error);
     let (error, text) = call_as_assistant(&museum(), "create_cell", invention("Le papier")).await;
-    assert!(error && text.contains("désactivée"), "{text}");
+    assert!(error && text.contains("Jeton manquant"), "{text}");
 }
 
 #[tokio::test]
@@ -308,4 +308,71 @@ fn a_short_token_is_refused() {
             .with_mcp_token(&format!("{TOKEN}\n"))
             .is_ok()
     );
+}
+
+/// Inscrit un visiteur et renvoie son cookie de session.
+async fn register(museum: &Router, username: &str) -> String {
+    let account = json!({ "username": username, "password": "correct horse battery" });
+    let request = Request::post("/api/accounts")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(account.to_string()))
+        .unwrap();
+    let response = museum.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+    cookie.split(';').next().unwrap().to_owned()
+}
+
+async fn issue_token(museum: &Router, session: Option<&str>) -> (StatusCode, Value) {
+    let mut request = Request::post("/api/mcp-tokens");
+    if let Some(session) = session {
+        request = request.header(header::COOKIE, session);
+    }
+    let response = museum
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn a_visitor_token_needs_a_login() {
+    let (status, _) = issue_token(&museum(), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn a_visitor_ai_writes_in_their_name_without_mcp_token() {
+    let museum = museum();
+    let session = register(&museum, "grace").await;
+    let (status, body) = issue_token(&museum, Some(&session)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(body["expiresInS"], json!(7 * 24 * 3600));
+    let bearer = format!("Bearer {}", body["token"].as_str().unwrap());
+    let auth = [("authorization", bearer.as_str())];
+
+    let (error, text) = call_with(
+        &museum,
+        "create_cell",
+        invention("Le papier de Grace"),
+        &auth,
+    )
+    .await;
+    assert!(!error, "{text}");
+    let cell: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(cell["mine"], json!(true), "{text}");
+
+    // La case est bien a Grace : sa session de navigateur peut la liberer
+    let request = Request::delete("/api/cells/0x40")
+        .header(header::COOKIE, session)
+        .body(Body::empty())
+        .unwrap();
+    let response = museum.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
 }

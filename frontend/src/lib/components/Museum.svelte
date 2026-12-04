@@ -32,6 +32,7 @@
 	import MallocDialog from '#lib/components/MallocDialog.svelte';
 	import Console from '#lib/components/Console.svelte';
 	import MemoryModule from '#lib/components/MemoryModule.svelte';
+	import AiDialog from '#lib/components/AiDialog.svelte';
 	import RamScene from '#lib/components/RamScene.svelte';
 	import TourDialog from '#lib/components/TourDialog.svelte';
 
@@ -42,7 +43,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let me = $state<Me | null>(null);
-	let dialog = $state<'account' | 'malloc' | 'tours' | null>(null);
+	let dialog = $state<'account' | 'malloc' | 'tours' | 'ai' | null>(null);
 	// Visite guidee en cours : les commandes de pas suivent ses cases
 	let touring = $state<TourRun | null>(null);
 	// Hauteur de la zone de pilotage : quand la console grandit, la barrette remonte avec la grille
@@ -220,6 +221,7 @@
 				<button type="button" class="secondary" onclick={() => (dialog = 'tours')}>Visites guidées</button>
 				{#if me}
 					<span>{me.username}{me.admin ? ' (modération)' : ''} · {me.cellsUsed}/{me.quota} cases</span>
+					<button type="button" class="secondary" onclick={() => (dialog = 'ai')}>Connecter mon IA</button>
 					<button type="button" class="secondary" onclick={signOut}>Se déconnecter</button>
 				{:else}
 					<button type="button" class="secondary" onclick={() => (dialog = 'account')}>Se connecter</button>
@@ -322,6 +324,7 @@
 	</div>
 </div>
 
+<AiDialog open={dialog === 'ai'} onclose={() => (dialog = null)} />
 <TourDialog
 	open={dialog === 'tours'}
 	{tours}
