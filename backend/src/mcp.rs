@@ -137,8 +137,9 @@ fn refusal(problem: Problem) -> String {
     problem.to_string()
 }
 
+/// JSON compact : l'indentation ajoute un quart d'octets que le modele relit a chaque appel.
 fn to_json(value: &impl Serialize) -> Result<String, String> {
-    serde_json::to_string_pretty(value).map_err(|error| {
+    serde_json::to_string(value).map_err(|error| {
         tracing::error!(%error, "mcp serialization failed");
         "Erreur interne : réponse illisible.".to_owned()
     })
