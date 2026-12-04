@@ -6,7 +6,7 @@ use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 async fn get(path: &str) -> (StatusCode, String) {
-    let response = memorama::app()
+    let response = memorama::app(memorama::AppState::in_memory())
         .oneshot(Request::get(path).body(Body::empty()).unwrap())
         .await
         .unwrap();

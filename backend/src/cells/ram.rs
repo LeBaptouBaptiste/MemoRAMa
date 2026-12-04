@@ -1,0 +1,280 @@
+// Zone RAM : MALLOC alloue une case a un visiteur connecte, FREE la libere, la TTL la libere seule.
+use std::{collections::BTreeSet, ops::RangeInclusive};
+
+use axum::{
+    Json,
+    extract::{Path, State, rejection::JsonRejection},
+    http::StatusCode,
+};
+use serde::Deserialize;
+
+use super::{
+    CellDetail,
+    address::{Address, RAM_START, Zone},
+    empty, parse_address, ram_cell,
+    rom::{MUSEUM_YEARS, Room},
+};
+use crate::{
+    accounts::CurrentUser,
+    problem::Problem,
+    state::{AppState, now_s},
+    store::{Data, RamCell},
+};
+
+/// Cases RAM par compte (le moderateur n'en a pas).
+pub const QUOTA: usize = 3;
+const HIDE_AFTER_REPORTS: usize = 3;
+const HOUR_S: u64 = 3600;
+const DEFAULT_TTL_S: u64 = 48 * HOUR_S;
+const TTL_S: RangeInclusive<u64> = HOUR_S..=7 * 24 * HOUR_S;
+const TITLE_LEN: RangeInclusive<usize> = 3..=80;
+const SUMMARY_LEN: RangeInclusive<usize> = 10..=400;
+
+pub fn is_hidden(cell: &RamCell) -> bool {
+    cell.reported_by.len() >= HIDE_AFTER_REPORTS
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewCell {
+    /// Case voulue ; a defaut, la premiere case RAM libre.
+    address: Option<String>,
+    title: String,
+    year: u16,
+    room: Room,
+    summary: String,
+    ttl_s: Option<u64>,
+}
+
+/// Caracteres invisibles qui pourraient maquiller un texte (zero-width, inversion bidi).
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// « exemple.com », « site.fr/page » : un point colle a un caractere, suivi de deux lettres.
+fn looks_like_domain(word: &str) -> bool {
+    word.match_indices('.').any(|(dot, _)| {
+        let before = word[..dot].chars().next_back();
+        let after = word[dot + 1..]
+            .chars()
+            .take_while(char::is_ascii_alphabetic)
+            .count();
+        before.is_some_and(char::is_alphanumeric) && after >= 2
+    })
+}
+
+fn contains_link(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("://")
+        || lower.contains("www.")
+        || text.split_whitespace().any(looks_like_domain)
+}
+
+/// Texte d'un visiteur : longueur bornee, ni HTML, ni lien, ni caractere de controle.
+fn clean_text(field: &str, value: &str, len: RangeInclusive<usize>) -> Result<String, Problem> {
+    let text = value.trim();
+    if !len.contains(&text.chars().count()) {
+        let (min, max) = (len.start(), len.end());
+        return Err(Problem::bad_request(format!(
+            "{field} : entre {min} et {max} caractères."
+        )));
+    }
+    if text
+        .chars()
+        .any(|c| c.is_control() || is_invisible(c) || c == '<' || c == '>')
+    {
+        return Err(Problem::bad_request(format!(
+            "{field} : texte simple uniquement, sans balise."
+        )));
+    }
+    if contains_link(text) {
+        return Err(Problem::bad_request(format!(
+            "{field} : les liens ne sont pas acceptés."
+        )));
+    }
+    Ok(text.to_owned())
+}
+
+impl NewCell {
+    fn into_cell(self, owner: &str, now_s: u64) -> Result<RamCell, Problem> {
+        if !MUSEUM_YEARS.contains(&self.year) {
+            let (first, last) = (MUSEUM_YEARS.start(), MUSEUM_YEARS.end());
+            return Err(Problem::bad_request(format!(
+                "Année : de {first} à {last}."
+            )));
+        }
+        let ttl_s = self.ttl_s.unwrap_or(DEFAULT_TTL_S);
+        if !TTL_S.contains(&ttl_s) {
+            return Err(Problem::bad_request(
+                "Durée de vie : entre 1 heure et 7 jours.",
+            ));
+        }
+        Ok(RamCell {
+            owner: owner.to_owned(),
+            title: clean_text("Titre", &self.title, TITLE_LEN)?,
+            year: self.year,
+            room: self.room,
+            summary: clean_text("Description", &self.summary, SUMMARY_LEN)?,
+            expires_at_s: now_s + ttl_s,
+            reported_by: BTreeSet::new(),
+        })
+    }
+}
+
+fn ram_address(raw: &str) -> Result<Address, Problem> {
+    let address = parse_address(raw)?;
+    match address.zone() {
+        Zone::Ram => Ok(address),
+        Zone::Rom => Err(Problem::forbidden(format!(
+            "La ROM est en lecture seule : la RAM commence à {}.",
+            Address(RAM_START)
+        ))),
+    }
+}
+
+fn allocate(
+    data: &mut Data,
+    cell: RamCell,
+    wanted: Option<Address>,
+    user: &CurrentUser,
+    now_s: u64,
+) -> Result<Address, Problem> {
+    data.sweep(now_s);
+    if !user.admin && data.cells_of(&user.username) >= QUOTA {
+        return Err(Problem::conflict(format!(
+            "Vous occupez déjà {QUOTA} cases : libérez-en une avec FREE."
+        )));
+    }
+    let address = match wanted {
+        Some(address) if data.cells.contains_key(&address.0) => {
+            return Err(Problem::conflict(format!(
+                "La case {address} est déjà occupée."
+            )));
+        }
+        Some(address) => address,
+        None => (RAM_START..=u8::MAX)
+            .find(|index| !data.cells.contains_key(index))
+            .map(Address)
+            .ok_or_else(|| Problem::conflict("La RAM est pleine. Revenez plus tard."))?,
+    };
+    data.cells.insert(address.0, cell);
+    Ok(address)
+}
+
+/// MALLOC : POST /api/cells
+pub async fn malloc(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    body: Result<Json<NewCell>, JsonRejection>,
+) -> Result<(StatusCode, Json<CellDetail>), Problem> {
+    let Json(new) = body?;
+    let wanted = new.address.as_deref().map(ram_address).transpose()?;
+    let now = now_s();
+    let cell = new.into_cell(&user.username, now)?;
+    let shown = cell.clone();
+    let address = state
+        .store
+        .update(|data| allocate(data, cell, wanted, &user, now))
+        .await?;
+    tracing::info!(cell = %address, "allocated");
+    Ok((
+        StatusCode::CREATED,
+        Json(ram_cell(address, &shown, Some(&user), now)),
+    ))
+}
+
+/// FREE : DELETE /api/cells/{address}, par l'auteur ou un moderateur.
+pub async fn free(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(raw): Path<String>,
+) -> Result<StatusCode, Problem> {
+    let address = ram_address(&raw)?;
+    state
+        .store
+        .update(|data| {
+            let cell = data.cells.get(&address.0).ok_or_else(|| empty(address))?;
+            if cell.owner != user.username && !user.admin {
+                return Err(Problem::forbidden(
+                    "Seul l'auteur de la case ou un modérateur peut la libérer.",
+                ));
+            }
+            data.cells.remove(&address.0);
+            Ok(())
+        })
+        .await?;
+    tracing::info!(cell = %address, moderation = user.admin, "freed");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Signalement : POST /api/cells/{address}/reports. Un par compte ; masquee au-dela du seuil.
+pub async fn report(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(raw): Path<String>,
+) -> Result<StatusCode, Problem> {
+    let address = ram_address(&raw)?;
+    let hidden = state
+        .store
+        .update(|data| {
+            let cell = data
+                .cells
+                .get_mut(&address.0)
+                .ok_or_else(|| empty(address))?;
+            if cell.owner == user.username {
+                return Err(Problem::conflict(
+                    "Vous ne pouvez pas signaler votre propre case.",
+                ));
+            }
+            cell.reported_by.insert(user.username.clone());
+            Ok(is_hidden(cell))
+        })
+        .await?;
+    if hidden {
+        tracing::warn!(cell = %address, "hidden after reports");
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spots_links_but_not_ordinary_punctuation() {
+        for text in [
+            "voir exemple.com",
+            "https://x",
+            "WWW.site",
+            "site.fr/page",
+            "(lien.io)",
+        ] {
+            assert!(contains_link(text), "{text}");
+        }
+        for text in [
+            "Prix Nobel 2012.",
+            "Version 3.5 du moteur",
+            "J.-C. et etc.",
+            "fin. Debut",
+        ] {
+            assert!(!contains_link(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn cleans_and_bounds_texts() {
+        assert_eq!(
+            clean_text("Titre", "  Le laser  ", TITLE_LEN).unwrap(),
+            "Le laser"
+        );
+        for text in [
+            "ab",
+            "<b>gras</b>",
+            "ligne\nsuivante",
+            "cache\u{200B}",
+            "voir a.com",
+        ] {
+            assert!(clean_text("Titre", text, TITLE_LEN).is_err(), "{text:?}");
+        }
+    }
+}

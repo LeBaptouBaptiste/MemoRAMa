@@ -1,9 +1,10 @@
-use std::{env, process::ExitCode};
+use std::{env, path::PathBuf, process::ExitCode};
 
-use memorama::{app, healthcheck};
+use memorama::{AppState, app, healthcheck};
 use tokio::{net::TcpListener, signal};
 
 const DEFAULT_PORT: u16 = 8080;
+const DEFAULT_DATA_DIR: &str = "data";
 
 fn port() -> u16 {
     env::var("PORT")
@@ -23,6 +24,10 @@ async fn main() -> ExitCode {
     }
 
     tracing_subscriber::fmt().init();
+    let Some(state) = open_state().await else {
+        return ExitCode::FAILURE;
+    };
+    state.spawn_sweeper();
     let listener = match TcpListener::bind(("0.0.0.0", port())).await {
         Ok(listener) => listener,
         Err(error) => {
@@ -31,7 +36,7 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!(port = port(), "listening");
-    if let Err(error) = axum::serve(listener, app())
+    if let Err(error) = axum::serve(listener, app(state))
         .with_graceful_shutdown(shutdown_signal())
         .await
     {
@@ -39,6 +44,27 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+/// Charge les donnees de DATA_DIR et, si ADMIN_PASSWORD est fourni, le compte de moderation.
+async fn open_state() -> Option<AppState> {
+    let dir =
+        env::var_os("DATA_DIR").map_or_else(|| PathBuf::from(DEFAULT_DATA_DIR), PathBuf::from);
+    let state = match AppState::open(&dir) {
+        Ok(state) => state,
+        Err(error) => {
+            tracing::error!(%error, dir = %dir.display(), "cannot open data");
+            return None;
+        }
+    };
+    if let Ok(password) = env::var("ADMIN_PASSWORD") {
+        if state.ensure_admin(password).await.is_err() {
+            tracing::error!("cannot set up the admin account");
+            return None;
+        }
+        tracing::info!("admin account ready");
+    }
+    Some(state)
 }
 
 async fn shutdown_signal() {
