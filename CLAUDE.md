@@ -31,7 +31,7 @@ Un « musée des réussites de l'Humanité » entre 2006 et 2046 (inventions, d�
 4. **dRAMe** : image conteneur la plus petite possible (binaire musl statique, `FROM scratch`), testée hors ligne, publiée sur GHCR.
 5. **GreenSkill** : skill Claude qui détecte et corrige le code énergivore du projet.
 
-Branche de prod : `main` (protégée par le Quality Gate). Branche de travail : `dev`. **Le merge d'une PR `dev` → `main` déploie en prod.**
+Branche de prod : `main` (protégée par le Quality Gate). **Une branche par PR**, créée depuis `main`. **Le merge d'une PR dans `main` déploie en prod.**
 
 ## Stack technique
 
@@ -303,14 +303,15 @@ Tests d'intégration du `Router` (`backend/tests/`) pour chaque endpoint qui por
 
 ### Workflow Git
 
-- **Branches** : `main` = prod (protégée par le Quality Gate SonarCloud), `dev` = branche de travail. On commite sur `dev` ; jamais directement sur `main`.
-- **PR `dev` → `main` régulières** : dès qu'un incrément est démontrable. On merge quand la CI et le Quality Gate sont verts ; le merge déploie sur phobos. Après le merge, `dev` repart de `main` (`git pull origin main` sur `dev`).
-- **Merge** : *merge commit* (pas de squash), pour que `dev` et `main` gardent un historique commun.
+- **Branches** : `main` = prod (protégée par le Quality Gate SonarCloud). **Une branche par PR**, créée depuis `main` à jour : `feat/<sujet>`, `fix/<sujet>`, `docs/<sujet>`, `ci/<sujet>`. Jamais de commit direct sur `main`. Une branche mergée n'est plus réutilisée : la suite part d'une nouvelle branche.
+- **PR vers `main` régulières** : une PR par incrément démontrable, petite. On merge quand la CI et le Quality Gate sont verts ; le merge déploie sur phobos.
+- **Merge** : *merge commit* (pas de squash).
+- **Commits fréquents** : commiter et pousser à chaque étape qui compile et passe ses tests (pas d'accumulation de travail non poussé) : régularité Heijunka du défi Toyota.
 - **Commits atomiques** : un commit par fonctionnalité ou changement logique. Commits réguliers (défi Toyota : 20 minimum).
 - **Message de commit** : en anglais, **une seule ligne**, courte et concise, à l'impératif. **Pas de corps ni de description.**
 - **Aucune signature** : jamais de trailer `Co-Authored-By`, ni de mention « Generated with Claude Code », dans les commits comme dans les PR.
-- **Autorisation** : Claude peut commiter et pousser sur `dev` sans demander. Il ne merge **jamais** une PR (le merge déploie : c'est ma décision).
-- **Si le déploiement casse** : corriger vers l'avant (commit sur `dev`, nouvelle PR) ; retour arrière d'urgence : relancer `deploy.yml` (*Run workflow*) sur un commit précédent de `main`.
+- **Autorisation** : Claude peut créer des branches, commiter, pousser et ouvrir des PR sans demander. Il ne merge **jamais** une PR (le merge déploie : c'est ma décision).
+- **Si le déploiement casse** : corriger vers l'avant (branche `fix/...`, nouvelle PR) ; retour arrière d'urgence : relancer `deploy.yml` (*Run workflow*) sur un commit précédent de `main`.
 
 ### Svelte 5 / SvelteKit 3
 
