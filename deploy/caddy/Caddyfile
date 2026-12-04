@@ -1,0 +1,32 @@
+# Caddy sur Charon : expose MemoRAMa, qui tourne sur phobos (192.168.200.10:12046, port ouvert a
+# Charon seul par le pare-feu de phobos). A copier dans /etc/caddy/Caddyfile, puis :
+#   caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+(memorama) {
+	reverse_proxy 192.168.200.10:12046 {
+		# Le limiteur de debit de MemoRAMa identifie le client par X-Real-IP : Caddy l'ecrase avec
+		# l'IP reelle, sinon un client le forge pour contourner la limite
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+memorama.baptiste-vidal.fr {
+	header Strict-Transport-Security "max-age=31536000"
+	import memorama
+}
+
+# Defi « curl-moi ca » : `curl memorama.baptiste-vidal.fr/0x1F`, sans https ni -L, doit afficher la
+# fiche et non une redirection vide. En HTTP, seules les lectures des clients en ligne de commande
+# passent ; le reste repart en HTTPS, donc ni mot de passe ni cookie ne circule en clair.
+http://memorama.baptiste-vidal.fr {
+	@terminal {
+		method GET HEAD
+		header_regexp User-Agent (?i)^(curl|wget|httpie)/
+	}
+	handle @terminal {
+		import memorama
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
+}
