@@ -14,3 +14,6 @@ reports/
 *.sarif
 # Donnees locales de cargo run (DATA_DIR par defaut)
 backend/data/
+# Secrets locaux : jamais commites, jamais envoyes au build (voir .dockerignore)
+.env*
+secrets/
