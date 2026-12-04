@@ -1,19 +1,33 @@
-// Console facon assembleur : JMP 0x1F, INC, DEC, RND, MALLOC, FREE, HELP.
+// Console facon assembleur : JMP 0x1F, INC, DEC, RND, MALLOC, FREE, HELP,
+// et les visites guidees : LS, RUN SANTE, STEP, HALT.
 import { parseAddress, stepOccupied } from './address.ts';
 import { random as defaultRandom } from './random.ts';
 
-export type Command = { readonly op: 'JMP'; readonly address: number } | { readonly op: SimpleOp };
+export type Command =
+	| { readonly op: 'JMP'; readonly address: number }
+	| { readonly op: 'RUN'; readonly program: string }
+	| { readonly op: SimpleOp };
 
-const SIMPLE_OPS = ['INC', 'DEC', 'RND', 'MALLOC', 'FREE', 'HELP'] as const;
+const SIMPLE_OPS = ['INC', 'DEC', 'RND', 'MALLOC', 'FREE', 'HELP', 'LS', 'STEP', 'HALT'] as const;
 type SimpleOp = (typeof SIMPLE_OPS)[number];
 const isSimpleOp = (op: string): op is SimpleOp => (SIMPLE_OPS as readonly string[]).includes(op);
+
+const PROGRAM_OPS = ['RUN', 'LS', 'STEP', 'HALT'] as const;
+/** Instructions des visites guidees, executees par la page qui tient la visite en cours. */
+export type ProgramCommand =
+	{ readonly op: 'RUN'; readonly program: string } | { readonly op: 'LS' | 'STEP' | 'HALT' };
+export const isProgramCommand = (command: Command): command is ProgramCommand =>
+	(PROGRAM_OPS as readonly string[]).includes(command.op);
+
+const PROGRAM_NAME = /^\p{L}{1,20}$/u;
 
 export type ParseResult =
 	{ readonly ok: true; readonly command: Command } | { readonly ok: false; readonly error: string };
 
 export const HELP_TEXT =
 	'JMP 0x1F pour sauter à une case, INC et DEC pour avancer ou reculer, RND pour vous laisser surprendre. ' +
-	'Sur une case libre de la RAM, MALLOC y range votre invention ; FREE libère la vôtre.';
+	'Sur une case libre de la RAM, MALLOC y range votre invention ; FREE libère la vôtre. ' +
+	'Visites guidées : LS liste les programmes, RUN SANTE en lance un, STEP avance, HALT arrête.';
 
 export function parseCommand(input: string): ParseResult {
 	const [rawOp = '', ...operands] = input.trim().split(/\s+/);
@@ -25,6 +39,11 @@ export function parseCommand(input: string): ParseResult {
 		if (address === null)
 			return fail(`${operands[0]} n'existe pas ici : les cases vont de 0x00 à 0xFF.`);
 		return { ok: true, command: { op, address } };
+	}
+	if (op === 'RUN') {
+		if (operands.length !== 1 || !PROGRAM_NAME.test(operands[0]))
+			return fail('Quel programme ? Tapez LS pour la liste, puis RUN SANTE par exemple.');
+		return { ok: true, command: { op, program: operands[0] } };
 	}
 	if (isSimpleOp(op)) {
 		if (operands.length > 0) return fail(`${op} se suffit à lui-même, sans argument.`);
@@ -56,6 +75,10 @@ export function execute(
 		case 'MALLOC':
 		case 'FREE':
 		case 'HELP':
+		case 'RUN':
+		case 'LS':
+		case 'STEP':
+		case 'HALT':
 			return current;
 	}
 }

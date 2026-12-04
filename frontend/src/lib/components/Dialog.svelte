@@ -6,6 +6,9 @@
 	let { open, title, onclose, children }: Props = $props();
 
 	let dialog = $state<HTMLDialogElement>();
+	// Un id par fenetre : plusieurs Dialog coexistent dans la page
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
 
 	// La fenetre native gere le focus, Echap et l'arriere-plan inerte
 	$effect(() => {
@@ -17,9 +20,9 @@
 
 <!-- close() natif declenche aussi `close` : on ne previent le parent que si la fermeture vient
      du visiteur (Echap), pas d'un changement de `open` deja decide par le parent -->
-<dialog bind:this={dialog} onclose={() => open && onclose()} aria-labelledby="dialog-title">
+<dialog bind:this={dialog} onclose={() => open && onclose()} aria-labelledby={titleId}>
 	<header>
-		<h2 id="dialog-title">{title}</h2>
+		<h2 id={titleId}>{title}</h2>
 		<button type="button" class="close" onclick={onclose} aria-label="Fermer">×</button>
 	</header>
 	{@render children()}

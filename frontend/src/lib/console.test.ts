@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bootMessage, execute, parseCommand, type Command } from './console';
+import { bootMessage, execute, isProgramCommand, parseCommand, type Command } from './console';
 
 describe('parseCommand', () => {
 	it('parses JMP with a hex address, case-insensitive', () => {
@@ -10,9 +10,12 @@ describe('parseCommand', () => {
 		});
 	});
 
-	it.each(['INC', 'dec', 'Rnd', 'malloc', 'Free', 'HELP'])('parses %s without operand', (input) => {
-		expect(parseCommand(input)).toEqual({ ok: true, command: { op: input.toUpperCase() } });
-	});
+	it.each(['INC', 'dec', 'Rnd', 'malloc', 'Free', 'HELP', 'ls', 'Step', 'HALT'])(
+		'parses %s without operand',
+		(input) => {
+			expect(parseCommand(input)).toEqual({ ok: true, command: { op: input.toUpperCase() } });
+		}
+	);
 
 	it('rejects JMP without a single valid address', () => {
 		expect(parseCommand('JMP')).toMatchObject({ ok: false });
@@ -21,6 +24,26 @@ describe('parseCommand', () => {
 			ok: false,
 			error: "0x100 n'existe pas ici : les cases vont de 0x00 à 0xFF."
 		});
+	});
+
+	it('parses RUN with a program name', () => {
+		expect(parseCommand('run santé')).toEqual({
+			ok: true,
+			command: { op: 'RUN', program: 'santé' }
+		});
+		for (const input of ['RUN', 'RUN A B', 'RUN 0x1F', `RUN ${'X'.repeat(21)}`]) {
+			expect(parseCommand(input)).toEqual({
+				ok: false,
+				error: 'Quel programme ? Tapez LS pour la liste, puis RUN SANTE par exemple.'
+			});
+		}
+	});
+
+	it('tells the program instructions apart', () => {
+		expect(isProgramCommand({ op: 'RUN', program: 'SANTE' })).toBe(true);
+		expect(isProgramCommand({ op: 'STEP' })).toBe(true);
+		expect(isProgramCommand({ op: 'INC' })).toBe(false);
+		expect(isProgramCommand({ op: 'JMP', address: 1 })).toBe(false);
 	});
 
 	it('rejects operands on INC', () => {
@@ -56,8 +79,12 @@ describe('execute', () => {
 		expect(run({ op: 'DEC' })).toBe(0x00);
 	});
 
-	it.each(['HELP', 'MALLOC', 'FREE'] as const)('stays put on %s', (op) => {
+	it.each(['HELP', 'MALLOC', 'FREE', 'LS', 'STEP', 'HALT'] as const)('stays put on %s', (op) => {
 		expect(run({ op })).toBe(0x02);
+	});
+
+	it('leaves RUN to the page that holds the tour', () => {
+		expect(run({ op: 'RUN', program: 'SANTE' })).toBe(0x02);
 	});
 
 	it('picks a random cell other than the current one', () => {

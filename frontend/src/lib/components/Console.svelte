@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { formatAddress } from '#lib/address.ts';
-	import { execute, HELP_TEXT, parseCommand } from '#lib/console.ts';
+	import {
+		execute,
+		HELP_TEXT,
+		isProgramCommand,
+		parseCommand,
+		type ProgramCommand
+	} from '#lib/console.ts';
 
 	type Props = {
 		current: number;
@@ -13,10 +19,21 @@
 		/** MALLOC et FREE agissent sur la case courante ; ils renvoient la reponse a afficher. */
 		onmalloc: () => string;
 		onfree: () => Promise<string>;
+		/** Visites guidees : la page tient la visite en cours et renvoie la reponse. */
+		onprogram: (command: ProgramCommand) => string;
 	};
 
-	let { current, occupied, message, boot, onmessage, onnavigate, onmalloc, onfree }: Props =
-		$props();
+	let {
+		current,
+		occupied,
+		message,
+		boot,
+		onmessage,
+		onnavigate,
+		onmalloc,
+		onfree,
+		onprogram
+	}: Props = $props();
 
 	let input = $state('');
 	const output = $derived(message ?? boot);
@@ -31,6 +48,10 @@
 		input = '';
 		if (parsed.command.op === 'HELP') {
 			onmessage(HELP_TEXT);
+			return;
+		}
+		if (isProgramCommand(parsed.command)) {
+			onmessage(onprogram(parsed.command));
 			return;
 		}
 		if (parsed.command.op === 'MALLOC') {
@@ -61,7 +82,7 @@
 			autocomplete="off"
 			autocapitalize="characters"
 			spellcheck="false"
-			placeholder="Essayez JMP 0x01, RND ou HELP"
+			placeholder="Essayez LS, JMP 0x01 ou HELP"
 			aria-describedby="console-output"
 		/>
 		<button type="submit">Exécuter</button>

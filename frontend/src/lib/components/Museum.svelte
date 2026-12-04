@@ -13,16 +13,27 @@
 		type CellSummary,
 		type Me
 	} from '#lib/api.ts';
-	import { bootMessage, execute } from '#lib/console.ts';
+	import { bootMessage, execute, type ProgramCommand } from '#lib/console.ts';
 	import { cellActions, formatTtl, freeRefusal, mallocRefusal } from '#lib/ram.ts';
 	import { SIGNAL_MS } from '#lib/motion.ts';
 	import { TRIP_REVEAL_MS } from '#lib/scene-layout.ts';
+	import {
+		buildTours,
+		haltTour,
+		runProgram,
+		startTour,
+		stepTour,
+		type Tour,
+		type TourOutcome,
+		type TourRun
+	} from '#lib/tours.ts';
 	import AccountDialog from '#lib/components/AccountDialog.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import MallocDialog from '#lib/components/MallocDialog.svelte';
 	import Console from '#lib/components/Console.svelte';
 	import MemoryModule from '#lib/components/MemoryModule.svelte';
 	import RamScene from '#lib/components/RamScene.svelte';
+	import TourDialog from '#lib/components/TourDialog.svelte';
 
 	let { address }: { address: number } = $props();
 
@@ -31,7 +42,9 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let me = $state<Me | null>(null);
-	let dialog = $state<'account' | 'malloc' | null>(null);
+	let dialog = $state<'account' | 'malloc' | 'tours' | null>(null);
+	// Visite guidee en cours : les commandes de pas suivent ses cases
+	let touring = $state<TourRun | null>(null);
 	// Reponse de la console, aussi utilisee pour le retour des boutons d'action
 	let notice = $state<string | null>(null);
 	// Incremente apres chaque ecriture : recharge la barrette et la fiche
@@ -45,6 +58,7 @@
 		cells.map((cell) => parseAddress(cell.address)).filter((a): a is number => a !== null)
 	);
 	const boot = $derived(bootMessage(cells.map((cell) => cell.zone)));
+	const tours = $derived(buildTours(cells));
 
 	// Barrette 3D (WebGL) par defaut ; barrette CSS si le mouvement est reduit ou WebGL absent
 	let use3d = $state(!matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -97,6 +111,27 @@
 	}
 
 	const run = (op: 'INC' | 'DEC' | 'RND') => navigate(execute({ op }, address, occupied));
+
+	/** Applique une instruction de visite : nouvelle visite, reponse dans la console, case a atteindre. */
+	function apply(outcome: TourOutcome): string {
+		touring = outcome.run;
+		notice = outcome.message;
+		navigate(outcome.goTo);
+		return outcome.message;
+	}
+
+	const program = (command: ProgramCommand) => apply(runProgram(command, tours, touring));
+
+	function startChosen(tour: Tour) {
+		dialog = null;
+		apply(startTour(tour));
+	}
+
+	/** Fleches : les cases de la visite si elle tourne, sinon les cases voisines. */
+	function step(delta: 1 | -1) {
+		if (touring) apply(stepTour(touring, delta));
+		else run(delta === 1 ? 'INC' : 'DEC');
+	}
 
 	const problemText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -167,8 +202,9 @@
 
 	function onKeydown(event: KeyboardEvent) {
 		if (dialog || (event.target instanceof Element && event.target.closest('input, textarea, select'))) return;
-		if (event.key === 'ArrowRight') run('INC');
-		if (event.key === 'ArrowLeft') run('DEC');
+		if (event.key === 'ArrowRight') step(1);
+		if (event.key === 'ArrowLeft') step(-1);
+		if (event.key === 'Escape' && touring) apply(haltTour(touring));
 	}
 </script>
 
@@ -179,6 +215,7 @@
 		<header class="masthead">
 			<h1>MemoRAMa</h1>
 			<div class="visitor">
+				<button type="button" class="secondary" onclick={() => (dialog = 'tours')}>Visites guidées</button>
 				{#if me}
 					<span>{me.username}{me.admin ? ' (modération)' : ''} · {me.cellsUsed}/{me.quota} cases</span>
 					<button type="button" class="secondary" onclick={signOut}>Se déconnecter</button>
@@ -235,15 +272,38 @@
 		</div>
 	
 		<section class="controls" aria-label="Pilotage de la visite">
-			<div class="steps" role="group" aria-label="Changer de case">
-				<button type="button" onclick={() => run('DEC')} aria-keyshortcuts="ArrowLeft">
-					Précédente
-				</button>
-				<button type="button" onclick={() => run('RND')}>Au hasard</button>
-				<button type="button" onclick={() => run('INC')} aria-keyshortcuts="ArrowRight">
-					Suivante
-				</button>
-			</div>
+			{#if touring}
+				{@const last = touring.step === touring.tour.stops.length - 1}
+				<div class="steps touring" role="group" aria-label="Visite guidée en cours">
+					<p class="tour-status">
+						{touring.tour.title} : case {touring.step + 1} sur {touring.tour.stops.length}
+					</p>
+					<button
+						type="button"
+						onclick={() => step(-1)}
+						disabled={touring.step === 0}
+						aria-keyshortcuts="ArrowLeft"
+					>
+						Précédente
+					</button>
+					<button type="button" onclick={() => step(1)} aria-keyshortcuts="ArrowRight">
+						{last ? 'Terminer' : 'Suivante'}
+					</button>
+					<button type="button" onclick={() => apply(haltTour(touring))} aria-keyshortcuts="Escape">
+						Arrêter
+					</button>
+				</div>
+			{:else}
+				<div class="steps" role="group" aria-label="Changer de case">
+					<button type="button" onclick={() => run('DEC')} aria-keyshortcuts="ArrowLeft">
+						Précédente
+					</button>
+					<button type="button" onclick={() => run('RND')}>Au hasard</button>
+					<button type="button" onclick={() => run('INC')} aria-keyshortcuts="ArrowRight">
+						Suivante
+					</button>
+				</div>
+			{/if}
 			<Console
 				current={address}
 				{occupied}
@@ -253,11 +313,18 @@
 				onnavigate={navigate}
 				onmalloc={openMalloc}
 				onfree={freeCell}
+				onprogram={program}
 			/>
 		</section>
 	</div>
 </div>
 
+<TourDialog
+	open={dialog === 'tours'}
+	{tours}
+	onclose={() => (dialog = null)}
+	onstart={startChosen}
+/>
 <AccountDialog open={dialog === 'account'} onclose={() => (dialog = null)} onsignedin={onSignedIn} />
 <MallocDialog
 	open={dialog === 'malloc'}
@@ -402,9 +469,29 @@
 		cursor: pointer;
 	}
 
-	.steps button:hover {
+	.steps button:hover:not(:disabled) {
 		background: var(--accent);
 		color: var(--paper);
+	}
+
+	.steps button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	/* Grille plutot que flex : l'etat de la visite passe au-dessus des boutons sans elargir la
+	   colonne, donc sans retrecir la console */
+	.steps.touring {
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		justify-content: start;
+	}
+
+	.tour-status {
+		grid-column: 1 / -1;
+		margin: 0;
+		color: var(--ink-soft);
+		font-size: 0.9rem;
 	}
 
 	.error {
