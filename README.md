@@ -25,6 +25,12 @@ scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seui
 utilisateurs (article 13). Les dépendances doivent être sous licence libre **compatible AGPL-3.0** : la CI vérifie
 celles du front sur chaque PR (liste blanche `.github/trivy-licenses.yaml`).
 
+## Sobriété (GreenSkill)
+
+Le skill Claude [`greenskill`](.claude/skills/greenskill/SKILL.md) audite le projet couche par couche (rendu 3D,
+chargement, Rust, MCP, image, CI) avec des motifs vérifiables, corrige une cause par commit et mesure chaque gain.
+Dans Claude Code : `/greenskill`. Dernier rapport : [docs/greenskill.md](docs/greenskill.md).
+
 ## Lancer en local
 
 ```sh

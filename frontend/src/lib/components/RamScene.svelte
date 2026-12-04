@@ -40,7 +40,10 @@
 		if (!canvas || !slot) throw new Error('RamScene: canvas absent');
 		const target = slot;
 
-		const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+		// Sobriete (GreenSkill F5, F6) : le composer rend la scene dans ses propres cibles, un tampon
+		// multi-echantillonne sur le canvas ne lisserait que le quadrilatere final ; et une scene rendue a
+		// la demande n'a pas besoin de reveiller le GPU dedie d'un portable
+		const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
 		renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
 		renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
