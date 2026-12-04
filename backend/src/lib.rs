@@ -1,10 +1,19 @@
+mod accounts;
 mod cells;
 pub mod healthcheck;
 mod problem;
+mod rate_limit;
+mod state;
 mod static_files;
+mod store;
 
-use axum::{Json, Router, routing::get};
+use axum::{Json, Router, extract::DefaultBodyLimit, routing::get};
 use serde::Serialize;
+
+pub use state::{AppState, now_s};
+
+/// Une invention tient en quelques centaines d'octets : inutile d'accepter plus.
+const MAX_BODY_BYTES: usize = 16 * 1024;
 
 #[derive(Serialize)]
 struct Health {
@@ -29,10 +38,13 @@ async fn info() -> Json<Info> {
     })
 }
 
-pub fn app() -> Router {
+pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/api/info", get(info))
-        .merge(cells::routes())
+        .merge(accounts::routes(&state))
+        .merge(cells::routes(&state))
         .fallback(static_files::serve)
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .with_state(state)
 }

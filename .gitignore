@@ -12,3 +12,5 @@ Thumbs.db
 .vscode/
 reports/
 *.sarif
+# Donnees locales de cargo run (DATA_DIR par defaut)
+backend/data/
