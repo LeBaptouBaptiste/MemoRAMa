@@ -5,34 +5,48 @@
 	type Props = {
 		current: number;
 		occupied: readonly number[];
+		/** Derniere reponse affichee (commandes et actions de la page) ; boot a defaut. */
+		message: string | null;
 		boot: string;
+		onmessage: (text: string) => void;
 		onnavigate: (address: number) => void;
+		/** MALLOC et FREE agissent sur la case courante ; ils renvoient la reponse a afficher. */
+		onmalloc: () => string;
+		onfree: () => Promise<string>;
 	};
 
-	let { current, occupied, boot, onnavigate }: Props = $props();
+	let { current, occupied, message, boot, onmessage, onnavigate, onmalloc, onfree }: Props =
+		$props();
 
 	let input = $state('');
-	let reply = $state<string | null>(null);
-	const output = $derived(reply ?? boot);
+	const output = $derived(message ?? boot);
 
-	function run(event: SubmitEvent) {
+	async function run(event: SubmitEvent) {
 		event.preventDefault();
 		const parsed = parseCommand(input);
 		if (!parsed.ok) {
-			reply = parsed.error;
+			onmessage(parsed.error);
 			return;
 		}
 		input = '';
 		if (parsed.command.op === 'HELP') {
-			reply = HELP_TEXT;
+			onmessage(HELP_TEXT);
+			return;
+		}
+		if (parsed.command.op === 'MALLOC') {
+			onmessage(onmalloc());
+			return;
+		}
+		if (parsed.command.op === 'FREE') {
+			onmessage(await onfree());
 			return;
 		}
 		const target = execute(parsed.command, current, occupied);
 		if (target === null) {
-			reply = "Aucune invention à visiter pour l'instant.";
+			onmessage("Aucune invention à visiter pour l'instant.");
 			return;
 		}
-		reply = `Signal envoyé de ${formatAddress(current)} à ${formatAddress(target)}.`;
+		onmessage(`Signal envoyé de ${formatAddress(current)} à ${formatAddress(target)}.`);
 		onnavigate(target);
 	}
 </script>
