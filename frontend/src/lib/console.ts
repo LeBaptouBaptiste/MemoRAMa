@@ -1,16 +1,19 @@
-// Console facon assembleur : JMP 0x1F, INC, DEC, RND, HELP.
+// Console facon assembleur : JMP 0x1F, INC, DEC, RND, MALLOC, FREE, HELP.
 import { parseAddress, stepOccupied } from './address.ts';
 import { random as defaultRandom } from './random.ts';
 
-export type Command =
-	| { readonly op: 'JMP'; readonly address: number }
-	| { readonly op: 'INC' | 'DEC' | 'RND' | 'HELP' };
+export type Command = { readonly op: 'JMP'; readonly address: number } | { readonly op: SimpleOp };
+
+const SIMPLE_OPS = ['INC', 'DEC', 'RND', 'MALLOC', 'FREE', 'HELP'] as const;
+type SimpleOp = (typeof SIMPLE_OPS)[number];
+const isSimpleOp = (op: string): op is SimpleOp => (SIMPLE_OPS as readonly string[]).includes(op);
 
 export type ParseResult =
 	{ readonly ok: true; readonly command: Command } | { readonly ok: false; readonly error: string };
 
 export const HELP_TEXT =
-	'JMP 0x1F pour sauter à une case, INC et DEC pour avancer ou reculer, RND pour vous laisser surprendre.';
+	'JMP 0x1F pour sauter à une case, INC et DEC pour avancer ou reculer, RND pour vous laisser surprendre. ' +
+	'Sur une case libre de la RAM, MALLOC y range votre invention ; FREE libère la vôtre.';
 
 export function parseCommand(input: string): ParseResult {
 	const [rawOp = '', ...operands] = input.trim().split(/\s+/);
@@ -23,7 +26,7 @@ export function parseCommand(input: string): ParseResult {
 			return fail(`${operands[0]} n'existe pas ici : les cases vont de 0x00 à 0xFF.`);
 		return { ok: true, command: { op, address } };
 	}
-	if (op === 'INC' || op === 'DEC' || op === 'RND' || op === 'HELP') {
+	if (isSimpleOp(op)) {
 		if (operands.length > 0) return fail(`${op} se suffit à lui-même, sans argument.`);
 		return { ok: true, command: { op } };
 	}
@@ -50,6 +53,8 @@ export function execute(
 			return stepOccupied(current, occupied, -1);
 		case 'RND':
 			return pickRandom(current, occupied, random);
+		case 'MALLOC':
+		case 'FREE':
 		case 'HELP':
 			return current;
 	}
