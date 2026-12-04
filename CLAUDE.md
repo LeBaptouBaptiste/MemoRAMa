@@ -45,7 +45,7 @@ Branche de prod : `main` (protégée par le Quality Gate). **Une branche par PR*
 | CI | `ci.yml` = CI réutilisable du template **ContainerMaxxing** (`container-ci.yml`, épinglée par SHA) : build, Trivy (vulnérabilités + secrets), Dockle, SBOM, audit plumber ; sur `main` : publication GHCR signée cosign. `checks.yml` (PR) : fmt, clippy, tests, couverture, licences npm |
 | Qualité | SonarCloud piloté **uniquement** par le workflow Toyota (`appeler-tps-challenge.yml`, copié tel quel depuis l'issue d'inscription, jamais modifié). Pas de `sonar-project.properties` : aucune exclusion autorisée. Leur CI lance le script `test` de `frontend/` avec couverture LCOV |
 | CD (merge) | runner auto-hébergé sur **phobos** (label `phobos`, utilisateur non-root) : build podman **en local** + quadlets `systemctl --user`. **Jamais de SSH depuis la CI.** |
-| Exposition | NPM sur **beacon** → `172.22.0.1:12046` → conteneur `:8080` (même origine pour le front, `/api` et `/health`) |
+| Exposition | **https://memorama.baptiste-vidal.fr** : Caddy sur **Charon** (`deploy/caddy/Caddyfile`) → `192.168.200.10:12046` (phobos, port ouvert à Charon seul) → conteneur `:8080` (même origine pour le front, `/api` et `/health`). Caddy écrase `X-Real-IP` (limitation de débit) et sert le mode texte en HTTP aux clients en ligne de commande |
 
 Versions épinglées : `backend/Cargo.lock`, `backend/rust-toolchain.toml`, `frontend/package-lock.json`, images par digest. Ne jamais deviner un numéro de version : `cargo add` / `npm view` donnent la dernière stable.
 
@@ -113,6 +113,7 @@ MemoRAMa/
 |     |-- routes/                   # pages (+layout.ts : ssr = false)
 |     `-- lib/                      # api.ts (client HTTP unique), logique pure + *.test.ts à côté
 |-- deploy/
+|  |-- caddy/Caddyfile             # reverse proxy sur Charon (copie manuelle, pas déployé par la CI)
 |  |-- deploy.sh                    # lancé par le runner : podman build, quadlets, restart, rollback
 |  `-- quadlet/                     # memorama.container, memorama.volume (quadlets --user)
 `-- .github/
@@ -122,7 +123,7 @@ MemoRAMa/
    `-- trivy-licenses.yaml          # liste blanche des licences libres acceptées
 ```
 
-**Flux** : navigateur → NPM (beacon, TLS) → `172.22.0.1:12046` (phobos) → conteneur `memorama:8080` (front embarqué + API). En local, le proxy de Vite renvoie `/api` et `/health` vers `cargo run` / le conteneur.
+**Flux** : navigateur → Caddy (Charon, TLS) → `192.168.200.10:12046` (phobos) → conteneur `memorama:8080` (front embarqué + API). En local, le proxy de Vite renvoie `/api` et `/health` vers `cargo run` / le conteneur.
 
 **Déploiement** (`deploy.yml`, push sur `main`) : runner `[self-hosted, phobos]` → `deploy/deploy.sh <sha>` : `podman build` → `localhost/memorama:<sha>`, copie des quadlets dans `~/.config/containers/systemd/`, `daemon-reload`, retag `:latest` (l'ancien devient `:previous`), `systemctl --user restart memorama` (`Notify=healthy`), retour à `:previous` si le healthcheck échoue. Prérequis sur phobos : `loginctl enable-linger` pour l'utilisateur du runner.
 

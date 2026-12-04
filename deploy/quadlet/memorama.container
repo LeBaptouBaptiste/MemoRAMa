@@ -5,7 +5,7 @@ Description=MemoRAMa (binaire Rust, front embarque)
 ContainerName=memorama
 # Tag local pose par deploy/deploy.sh sur l'image du commit deploye, jamais tire d'un registre
 Image=localhost/memorama:latest
-# NPM (beacon) -> 172.22.0.1:12046
+# Caddy (Charon) -> 192.168.200.10:12046, port ouvert a Charon seul par le pare-feu de phobos
 PublishPort=12046:8080
 Volume=memorama.volume:/data
 

@@ -16,8 +16,9 @@ use crate::{
     state::{AppState, now_s},
 };
 
-// Pose par NPM (beacon), qui ecrase la valeur envoyee par le client. Le conteneur n'est joignable
-// que par NPM ; en acces direct (dev), tous les clients partagent la meme fenetre.
+// Pose par Caddy (Charon, deploy/caddy/Caddyfile), qui ecrase la valeur envoyee par le client. Le
+// conteneur n'est joignable que par Caddy ; en acces direct (dev), tous les clients partagent la meme
+// fenetre.
 const CLIENT_IP_HEADER: &str = "x-real-ip";
 const DIRECT_CLIENT: &str = "direct";
 

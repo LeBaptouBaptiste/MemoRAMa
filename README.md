@@ -1,12 +1,14 @@
 # MemoRAMa — Nuit de l'info 2026 (équipe Itherys)
 
+**En ligne : https://memorama.baptiste-vidal.fr** (et `curl memorama.baptiste-vidal.fr/0x1F` dans un terminal)
+
 Le musée des réussites de l'Humanité (2006-2046), rangé dans une barrette de RAM : chaque case mémoire contient une
 invention. La zone **ROM** expose les réussites permanentes du musée ; en zone **RAM**, les visiteurs font `MALLOC`
 pour exposer leur propre invention pendant une durée limitée, puis `FREE`. Des visites guidées, sous forme de
 programmes (`LS`, `RUN SANTE`, `STEP`, `HALT`), parcourent les salles case par case.
 
 **Stack** : **Rust** (Axum, tokio, tower) · **SvelteKit** (Svelte 5, TS) en SPA **embarquée dans le binaire** ·
-image `FROM scratch` (~2 Mo) · **Podman Quadlet** rootless sur phobos derrière NPM · **GitHub Actions**.
+image `FROM scratch` (~2 Mo) · **Podman Quadlet** rootless sur phobos derrière Caddy · **GitHub Actions**.
 
 ```
 backend/                     serveur Rust : API, front embarqué, sonde healthcheck, tests d'intégration
@@ -25,7 +27,7 @@ scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seui
 | Défi | Où le voir |
 |---|---|
 | **IA qu'à demander** | Serveur MCP sur `/mcp` : lister, chercher, lire, ajouter, modifier et supprimer (avec confirmation) les inventions. Voir [Brancher une IA](#brancher-une-ia-mcp). |
-| **curl-moi ça** | `curl <site>/0x1F` renvoie la fiche en texte, 80 colonnes, avec le dump hexa + ASCII de la case ; `curl <site>/` donne le sommaire. Même adresse que la page : `curl`, `wget` ou `Accept: text/plain` reçoivent le texte, un navigateur la page. |
+| **curl-moi ça** | `curl memorama.baptiste-vidal.fr/0x1F` renvoie la fiche en texte, 80 colonnes, avec le dump hexa + ASCII de la case ; `curl memorama.baptiste-vidal.fr` donne le sommaire. Même adresse que la page : `curl`, `wget` ou `Accept: text/plain` reçoivent le texte, un navigateur la page. |
 | **Développez façon TPS** | Workflow `appeler-tps-challenge.yml` tel que fourni, `main` protégée par le Quality Gate SonarCloud, couverture Vitest en LCOV (60 % exigés, plus de 95 % atteints), une petite PR par incrément et des commits réguliers. |
 | **dRAMe** | `ghcr.io/lebaptoubaptiste/memorama:main`, signée cosign : `FROM scratch` avec le seul binaire musl statique, 1,7 Mo à télécharger. `scripts/offline-test.sh` la lance sans réseau, en lecture seule, sans capability, et vérifie son budget de taille. |
 | **GreenSkill** | Skill Claude `/greenskill` et son rapport : voir [Sobriété](#sobriété-greenskill). |
@@ -87,7 +89,9 @@ Le merge lance `deploy.yml` sur le runner auto-hébergé de **phobos** (label `p
 `deploy/deploy.sh` **en local** : `podman build`, installation des quadlets dans `~/.config/containers/systemd/`,
 `systemctl --user restart memorama`, et retour à l'image précédente si le healthcheck échoue. Aucun SSH.
 
-Exposition : NPM (beacon) → `172.22.0.1:12046` → conteneur `:8080`.
+Exposition : Caddy sur Charon ([`deploy/caddy/Caddyfile`](deploy/caddy/Caddyfile)) → `192.168.200.10:12046` → conteneur
+`:8080`. Le pare-feu de phobos n'ouvre le port 12046 qu'à Charon : l'app se fie à l'en-tête `X-Real-IP` que Caddy
+écrase. En HTTP, Caddy sert le mode texte à `curl`, `wget` et `httpie`, et renvoie tout le reste vers HTTPS.
 
 ### Installation unique sur phobos
 
