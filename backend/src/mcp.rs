@@ -1,7 +1,8 @@
 // Defi « IA qu'a demander » : serveur MCP (Streamable HTTP) sur /mcp, dans le meme binaire.
 // Sans session : chaque requete est traitee seule, rien n'est garde en memoire entre deux appels.
-// Lecture ouverte a tous ; ecriture au nom du compte « assistant » sur presentation du jeton
-// MCP_TOKEN (Authorization: Bearer), avec le quota et les regles de n'importe quel visiteur.
+// Lecture ouverte a tous. Ecriture sur presentation d'un jeton (Authorization: Bearer) : celui d'un
+// visiteur (POST /api/mcp-tokens), qui agit en son nom, ou MCP_TOKEN pour le compte « assistant ».
+// Quota et regles de n'importe quel visiteur dans les deux cas.
 use std::sync::Arc;
 
 use axum::{
@@ -23,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     MAX_BODY_BYTES,
-    accounts::CurrentUser,
+    accounts::{self, CurrentUser},
     cells::{
         self, CellSummary,
         address::Zone,
@@ -44,8 +45,8 @@ rangé dans une barrette de mémoire : chaque case (adresse hexadécimale de 0x0
 une invention. La ROM (0x00 à 0x3F) est la collection permanente du musée, en lecture seule. \
 La RAM (0x40 à 0xFF) accueille les inventions des visiteurs, pour une durée limitée. \
 Les années passées sont des réussites avérées, les années futures des « souvenirs du futur ». \
-Lecture libre. Création, modification et suppression : au nom du compte « assistant » \
-(3 cases au plus), avec le jeton MCP. Avant toute suppression, obtenez l'accord explicite de \
+Lecture libre. Création, modification et suppression : au nom du visiteur dont le jeton \
+accompagne la requête (3 cases au plus par compte). Avant toute suppression, obtenez l'accord explicite de \
 l'utilisateur.";
 
 /// Filtres de list_cells ; un filtre absent ne restreint rien.
@@ -158,27 +159,28 @@ impl Museum {
         }
     }
 
-    /// Le compte « assistant », si la requete presente le jeton MCP.
-    fn assistant(&self, parts: &Parts) -> Option<CurrentUser> {
-        let expected = self.state.mcp_token.as_deref()?;
+    /// Auteur des appels : le compte « assistant » avec MCP_TOKEN, ou le visiteur dont l'IA presente
+    /// son jeton personnel.
+    fn caller(&self, parts: &Parts) -> Option<CurrentUser> {
         let presented = parts
             .headers
             .get(header::AUTHORIZATION)?
             .to_str()
             .ok()?
             .strip_prefix(BEARER)?;
-        same_secret(presented, expected).then(CurrentUser::assistant)
+        if let Some(expected) = self.state.mcp_token.as_deref()
+            && same_secret(presented, expected)
+        {
+            return Some(CurrentUser::assistant());
+        }
+        accounts::user_for_token(&self.state, presented)
     }
 
     fn writer(&self, parts: &Parts) -> Result<CurrentUser, String> {
-        if self.state.mcp_token.is_none() {
-            return Err(
-                "Écriture désactivée : ce serveur n'a pas de jeton MCP (MCP_TOKEN).".into(),
-            );
-        }
-        self.assistant(parts).ok_or_else(|| {
+        self.caller(parts).ok_or_else(|| {
             tracing::warn!("mcp write refused: missing or wrong token");
-            "Jeton manquant ou invalide : envoyez l'en-tête Authorization: Bearer <MCP_TOKEN>."
+            "Jeton manquant ou invalide : sur le site, connectez-vous puis « Connecter mon IA » \
+             donne un jeton à envoyer dans l'en-tête Authorization: Bearer <jeton>."
                 .into()
         })
     }
@@ -196,7 +198,7 @@ impl Museum {
         Extension(parts): Extension<Parts>,
         Parameters(filter): Parameters<ListFilter>,
     ) -> Result<String, String> {
-        let viewer = self.assistant(&parts);
+        let viewer = self.caller(&parts);
         let cells: Vec<CellSummary> = cells::visible_cells(&self.state, viewer.as_ref())
             .into_iter()
             .map(|detail| detail.cell)
@@ -222,7 +224,7 @@ impl Museum {
         if words.is_empty() || search.query.chars().count() > MAX_QUERY_CHARS {
             return Err(format!("Recherche : de 1 à {MAX_QUERY_CHARS} caractères."));
         }
-        let viewer = self.assistant(&parts);
+        let viewer = self.caller(&parts);
         let found: Vec<CellSummary> = cells::visible_cells(&self.state, viewer.as_ref())
             .into_iter()
             .filter(|detail| {
@@ -243,7 +245,7 @@ impl Museum {
         Extension(parts): Extension<Parts>,
         Parameters(at): Parameters<At>,
     ) -> Result<String, String> {
-        let viewer = self.assistant(&parts);
+        let viewer = self.caller(&parts);
         let cell = cells::lookup(&self.state, &at.address, viewer.as_ref()).map_err(refusal)?;
         to_json(&cell)
     }

@@ -106,10 +106,15 @@ fn session_token(headers: &HeaderMap) -> Option<&str> {
         .find_map(|pair| pair.trim().strip_prefix(COOKIE)?.strip_prefix('='))
 }
 
-fn current_user(headers: &HeaderMap, state: &AppState) -> Option<CurrentUser> {
-    let username = state.sessions.username(session_token(headers)?, now_s())?;
+/// Visiteur derriere un jeton de session : cookie du navigateur, ou jeton MCP de son IA.
+pub(crate) fn user_for_token(state: &AppState, token: &str) -> Option<CurrentUser> {
+    let username = state.sessions.username(token, now_s())?;
     let admin = state.store.read().users.get(&username)?.admin;
     Some(CurrentUser { username, admin })
+}
+
+fn current_user(headers: &HeaderMap, state: &AppState) -> Option<CurrentUser> {
+    user_for_token(state, session_token(headers)?)
 }
 
 impl FromRequestParts<AppState> for CurrentUser {
@@ -273,6 +278,32 @@ async fn login(
     open_session(&state, credentials.username, StatusCode::OK)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct McpToken {
+    token: String,
+    expires_in_s: u64,
+}
+
+/// Jeton pour l'IA du visiteur : une session a part, qu'elle presente en Bearer sur /mcp pour
+/// ecrire en son nom. Montre une seule fois, jamais mis en cache.
+async fn mcp_token(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<impl IntoResponse, Problem> {
+    let token = state.sessions.open(user.username, now_s())?;
+    tracing::info!("mcp token issued");
+    let body = McpToken {
+        token,
+        expires_in_s: SESSION_TTL_S,
+    };
+    Ok((
+        StatusCode::CREATED,
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(body),
+    ))
+}
+
 async fn whoami(State(state): State<AppState>, user: CurrentUser) -> Json<Me> {
     Json(me(&state, user.username))
 }
@@ -309,6 +340,7 @@ pub fn routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/api/accounts", post(register))
         .route("/api/sessions", post(login))
+        .route("/api/mcp-tokens", post(mcp_token))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::auth,
