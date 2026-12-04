@@ -117,7 +117,9 @@
 			<Chip {address} cell={detail} {revealDelay} />
 		</main>
 	
-		<MemoryModule {cells} current={address} onselect={navigate} onsignal={onSignal} />
+		<div class="module-slot">
+			<MemoryModule {cells} current={address} onselect={navigate} onsignal={onSignal} />
+		</div>
 	
 		<section class="controls" aria-label="Pilotage de la visite">
 			<div class="steps" role="group" aria-label="Changer de case">
@@ -141,13 +143,19 @@
 		overflow: hidden;
 	}
 
-	/* Tout tient dans un ecran, centre verticalement ; la fiche a une hauteur fixe pour que
-	   la barrette ne bouge pas d'une case a l'autre */
+	/* La barrette au centre de l'ecran : la fiche se repartit au-dessus (adresse, titre) et
+	   au-dessous (recit, brochage), dans deux rangees de meme hauteur */
 	.page {
 		display: grid;
-		grid-template-rows: auto clamp(16rem, 46vh, 28rem) auto auto;
-		align-content: center;
-		gap: clamp(0.75rem, 2vh, 1.5rem);
+		grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			'head head'
+			'address title'
+			'module module'
+			'body pinout'
+			'controls controls';
+		gap: clamp(0.75rem, 2.5vh, 1.75rem) 3rem;
 		height: 100%;
 		transition: transform var(--zoom-ms) cubic-bezier(0.65, 0, 0.25, 1);
 		max-width: 76rem;
@@ -158,6 +166,7 @@
 	}
 
 	.masthead {
+		grid-area: head;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
@@ -182,23 +191,28 @@
 	}
 
 	.exhibit {
-		min-height: 0;
+		display: contents;
+	}
+
+	.module-slot {
+		grid-area: module;
 	}
 
 	/* Pendant le plan rapproche, seule la barrette reste visible */
 	.masthead,
-	.exhibit,
+	.exhibit :global(.sheet > *),
 	.controls {
 		transition: opacity calc(var(--zoom-ms) * 0.6);
 	}
 
 	.filming .masthead,
-	.filming .exhibit,
+	.filming .exhibit :global(.sheet > *),
 	.filming .controls {
 		opacity: 0;
 	}
 
 	.controls {
+		grid-area: controls;
 		display: grid;
 		grid-template-columns: auto 1fr;
 		align-items: center;
@@ -241,7 +255,9 @@
 		}
 
 		.page {
-			grid-template-rows: auto auto auto auto;
+			grid-template-columns: 1fr;
+			grid-template-rows: none;
+			grid-template-areas: 'head' 'address' 'title' 'module' 'body' 'pinout' 'controls';
 			min-height: 100dvh;
 		}
 

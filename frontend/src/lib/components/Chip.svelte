@@ -58,23 +58,18 @@
 </article>
 
 <style>
+	/* La fiche se repartit autour de la barrette : ses parties se placent dans la grille de la
+	   page (zones address, title, body, pinout), au-dessus et au-dessous de la RAM */
 	.sheet {
-		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr);
-		grid-template-areas:
-			'address address'
-			'title title'
-			'body pinout';
-		align-content: center;
-		column-gap: 3rem;
-		height: 100%;
+		display: contents;
 	}
 
 	.address {
 		grid-area: address;
+		align-self: end;
 		margin: 0;
 		font-family: var(--display);
-		font-size: clamp(3rem, min(11vw, 15vh), 8.5rem);
+		font-size: clamp(3rem, min(10vw, 13vh), 7rem);
 		font-weight: 800;
 		font-stretch: 112.5%;
 		line-height: 0.9;
@@ -84,8 +79,9 @@
 
 	h2 {
 		grid-area: title;
+		align-self: end;
 		max-width: 26ch;
-		margin: 0.6rem 0 1.4rem;
+		margin: 0;
 		font-family: var(--display);
 		font-size: clamp(1.3rem, min(3vw, 4vh), 2.2rem);
 		font-weight: 500;
@@ -96,6 +92,7 @@
 
 	.body {
 		grid-area: body;
+		align-self: start;
 		max-width: 58ch;
 		animation: arrive 0.5s var(--reveal-ms) both;
 	}
@@ -114,6 +111,7 @@
 
 	.pinout {
 		grid-area: pinout;
+		align-self: start;
 		position: relative;
 		display: grid;
 		align-content: start;
@@ -191,14 +189,6 @@
 		from {
 			opacity: 0;
 			transform: translateY(0.4rem);
-		}
-	}
-
-	@media (max-width: 48rem) {
-		.sheet {
-			grid-template-columns: 1fr;
-			grid-template-areas: 'address' 'title' 'body' 'pinout';
-			row-gap: 1.2rem;
 		}
 	}
 </style>
