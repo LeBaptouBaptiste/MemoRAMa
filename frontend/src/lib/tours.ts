@@ -1,6 +1,7 @@
 // Visites guidees : des « programmes » que la console execute case par case (LS, RUN SANTE, STEP, HALT).
 import { formatAddress, parseAddress } from './address.ts';
 import type { CellSummary, Room } from './api.ts';
+import type { ProgramCommand } from './console.ts';
 import { ROOM_LABELS } from './labels.ts';
 
 export type Tour = {
@@ -59,7 +60,7 @@ export function buildTours(cells: readonly CellSummary[]): Tour[] {
 	const tours = [
 		tour(
 			'CHRONO',
-			'De 2006 à 2046',
+			'La collection permanente',
 			visible.filter((cell) => cell.zone === 'rom')
 		),
 		tour(
@@ -134,4 +135,26 @@ export function haltTour(run: TourRun | null): TourOutcome {
 		goTo: null,
 		message: `Programme ${run.tour.name} arrêté : vous reprenez la main.`
 	};
+}
+
+/** LS, RUN, STEP, HALT : la reponse de la console et la visite qui en resulte. */
+export function runProgram(
+	command: ProgramCommand,
+	tours: readonly Tour[],
+	run: TourRun | null
+): TourOutcome {
+	switch (command.op) {
+		case 'LS':
+			return { run, goTo: null, message: tourListing(tours) };
+		case 'RUN': {
+			const chosen = findTour(tours, command.program);
+			if (chosen) return startTour(chosen);
+			const message = `Je ne connais pas le programme ${programName(command.program)}. Tapez LS pour la liste.`;
+			return { run, goTo: null, message };
+		}
+		case 'STEP':
+			return stepTour(run, 1);
+		case 'HALT':
+			return haltTour(run);
+	}
 }

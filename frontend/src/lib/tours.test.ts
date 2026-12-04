@@ -5,6 +5,7 @@ import {
 	findTour,
 	haltTour,
 	programName,
+	runProgram,
 	startTour,
 	stepTour,
 	tourListing,
@@ -118,5 +119,34 @@ describe('running a tour', () => {
 			'Aucune visite en cours. Tapez LS pour voir les programmes.'
 		);
 		expect(stepTour(null, 1).run).toBeNull();
+	});
+});
+
+describe('runProgram', () => {
+	const tours = buildTours(CELLS);
+	const sante = findTour(tours, 'SANTE');
+	if (!sante) throw new Error('programme SANTE absent');
+	const running = { tour: sante, step: 1 };
+
+	it('lists without leaving the current tour', () => {
+		expect(runProgram({ op: 'LS' }, tours, running)).toEqual({
+			run: running,
+			goTo: null,
+			message: tourListing(tours)
+		});
+	});
+
+	it('starts a known program and refuses an unknown one', () => {
+		expect(runProgram({ op: 'RUN', program: 'futur' }, tours, null).goTo).toBe(0x41);
+		expect(runProgram({ op: 'RUN', program: 'Musique' }, tours, running)).toEqual({
+			run: running,
+			goTo: null,
+			message: 'Je ne connais pas le programme MUSIQUE. Tapez LS pour la liste.'
+		});
+	});
+
+	it('steps and halts the running tour', () => {
+		expect(runProgram({ op: 'STEP' }, tours, running).goTo).toBe(0x1f);
+		expect(runProgram({ op: 'HALT' }, tours, running).run).toBeNull();
 	});
 });
