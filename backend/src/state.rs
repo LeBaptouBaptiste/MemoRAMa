@@ -12,6 +12,7 @@ const AUTH_WINDOW_S: u64 = 10 * 60;
 const WRITES: u32 = 30;
 const WRITE_WINDOW_S: u64 = 60;
 const SWEEP_EVERY: Duration = Duration::from_secs(60);
+const MIN_MCP_TOKEN_CHARS: usize = 32;
 
 pub fn now_s() -> u64 {
     SystemTime::now()
@@ -26,6 +27,8 @@ pub struct AppState {
     pub(crate) sessions: Arc<Sessions>,
     pub(crate) auth_limiter: Arc<RateLimiter>,
     pub(crate) write_limiter: Arc<RateLimiter>,
+    /// Jeton qui ouvre l'ecriture par MCP ; sans lui, le serveur MCP est en lecture seule.
+    pub(crate) mcp_token: Option<Arc<str>>,
 }
 
 impl AppState {
@@ -44,7 +47,21 @@ impl AppState {
             sessions: Arc::default(),
             auth_limiter: Arc::new(RateLimiter::new(AUTH_ATTEMPTS, AUTH_WINDOW_S)),
             write_limiter: Arc::new(RateLimiter::new(WRITES, WRITE_WINDOW_S)),
+            mcp_token: None,
         }
+    }
+
+    /// Ouvre l'ecriture par MCP a qui presente ce jeton (au moins 32 caracteres).
+    pub fn with_mcp_token(mut self, token: &str) -> Result<Self, Problem> {
+        // Un secret cree avec `echo` finit souvent par un saut de ligne
+        let token = token.trim();
+        if token.chars().count() < MIN_MCP_TOKEN_CHARS {
+            return Err(Problem::bad_request(format!(
+                "MCP_TOKEN : au moins {MIN_MCP_TOKEN_CHARS} caractères."
+            )));
+        }
+        self.mcp_token = Some(token.into());
+        Ok(self)
     }
 
     /// Cree ou met a jour le compte de moderation `admin` avec ce mot de passe.

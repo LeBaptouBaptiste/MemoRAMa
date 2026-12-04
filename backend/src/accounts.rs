@@ -34,6 +34,9 @@ const USERNAME_LEN: RangeInclusive<usize> = 3..=24;
 const PASSWORD_LEN: RangeInclusive<usize> = 10..=128;
 /// Compte de moderation, cree au demarrage depuis ADMIN_PASSWORD ; reserve.
 const ADMIN_USERNAME: &str = "admin";
+/// Compte au nom duquel ecrit le serveur MCP (jeton MCP_TOKEN) ; reserve, sans mot de passe.
+const ASSISTANT_USERNAME: &str = "assistant";
+const RESERVED_USERNAMES: [&str; 2] = [ADMIN_USERNAME, ASSISTANT_USERNAME];
 
 struct Session {
     username: String,
@@ -82,6 +85,16 @@ impl Sessions {
 pub struct CurrentUser {
     pub username: String,
     pub admin: bool,
+}
+
+impl CurrentUser {
+    /// L'assistant IA : un visiteur comme les autres (quota compris), jamais moderateur.
+    pub fn assistant() -> Self {
+        Self {
+            username: ASSISTANT_USERNAME.to_owned(),
+            admin: false,
+        }
+    }
 }
 
 fn session_token(headers: &HeaderMap) -> Option<&str> {
@@ -141,7 +154,7 @@ fn validate_new(credentials: &Credentials) -> Result<(), Problem> {
         && name
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
-    if !valid_name || name == ADMIN_USERNAME {
+    if !valid_name || RESERVED_USERNAMES.contains(&name.as_str()) {
         return Err(Problem::bad_request(
             "Identifiant : 3 à 24 caractères parmi a-z, 0-9, _ et -.",
         ));

@@ -6,6 +6,7 @@ use axum::{
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
+use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 
 use super::{
@@ -34,16 +35,29 @@ pub fn is_hidden(cell: &RamCell) -> bool {
     cell.reported_by.len() >= HIDE_AFTER_REPORTS
 }
 
-#[derive(Deserialize)]
+/// Une invention a ranger en RAM (MALLOC sur le site, create_cell par MCP).
+#[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewCell {
-    /// Case voulue ; a defaut, la premiere case RAM libre.
+    /// Case voulue (0x40 a 0xFF) ; a defaut, la premiere case libre.
     address: Option<String>,
+    /// Titre, 3 a 80 caracteres, sans lien ni balise.
     title: String,
+    /// Annee de la reussite, de 2006 a 2046.
     year: u16,
     room: Room,
+    /// Description, 10 a 400 caracteres, sans lien ni balise.
     summary: String,
+    /// Duree de vie en secondes, de 3600 (1 h) a 604800 (7 jours) ; 48 h par defaut.
     ttl_s: Option<u64>,
+}
+
+/// Modification d'une case : seuls les champs fournis changent.
+pub struct CellEdit {
+    pub title: Option<String>,
+    pub year: Option<u16>,
+    pub room: Option<Room>,
+    pub summary: Option<String>,
 }
 
 /// Caracteres invisibles qui pourraient maquiller un texte (zero-width, inversion bidi).
@@ -95,14 +109,18 @@ fn clean_text(field: &str, value: &str, len: RangeInclusive<usize>) -> Result<St
     Ok(text.to_owned())
 }
 
+fn museum_year(year: u16) -> Result<u16, Problem> {
+    if MUSEUM_YEARS.contains(&year) {
+        return Ok(year);
+    }
+    let (first, last) = (MUSEUM_YEARS.start(), MUSEUM_YEARS.end());
+    Err(Problem::bad_request(format!(
+        "Année : de {first} à {last}."
+    )))
+}
+
 impl NewCell {
     fn into_cell(self, owner: &str, now_s: u64) -> Result<RamCell, Problem> {
-        if !MUSEUM_YEARS.contains(&self.year) {
-            let (first, last) = (MUSEUM_YEARS.start(), MUSEUM_YEARS.end());
-            return Err(Problem::bad_request(format!(
-                "Année : de {first} à {last}."
-            )));
-        }
         let ttl_s = self.ttl_s.unwrap_or(DEFAULT_TTL_S);
         if !TTL_S.contains(&ttl_s) {
             return Err(Problem::bad_request(
@@ -112,7 +130,7 @@ impl NewCell {
         Ok(RamCell {
             owner: owner.to_owned(),
             title: clean_text("Titre", &self.title, TITLE_LEN)?,
-            year: self.year,
+            year: museum_year(self.year)?,
             room: self.room,
             summary: clean_text("Description", &self.summary, SUMMARY_LEN)?,
             expires_at_s: now_s + ttl_s,
@@ -190,24 +208,100 @@ pub async fn malloc(
     Ok((StatusCode::CREATED, Json(cell)))
 }
 
-/// FREE au nom de `user` : seul l'auteur de la case ou un moderateur la libere.
-pub async fn free_as(state: &AppState, user: &CurrentUser, raw: &str) -> Result<(), Problem> {
+/// Seul l'auteur de la case ou un moderateur peut la liberer ou la modifier.
+fn check_owner(cell: &RamCell, user: &CurrentUser, action: &str) -> Result<(), Problem> {
+    if cell.owner == user.username || user.admin {
+        return Ok(());
+    }
+    Err(Problem::forbidden(format!(
+        "Seul l'auteur de la case ou un modérateur peut la {action}."
+    )))
+}
+
+fn owned_cell<'a>(
+    data: &'a mut Data,
+    address: Address,
+    user: &CurrentUser,
+    action: &str,
+) -> Result<&'a mut RamCell, Problem> {
+    let cell = data
+        .cells
+        .get_mut(&address.0)
+        .ok_or_else(|| empty(address))?;
+    check_owner(cell, user, action)?;
+    Ok(cell)
+}
+
+/// FREE au nom de `user` ; renvoie l'adresse liberee.
+pub async fn free_as(state: &AppState, user: &CurrentUser, raw: &str) -> Result<Address, Problem> {
     let address = ram_address(raw)?;
     state
         .store
         .update(|data| {
-            let cell = data.cells.get(&address.0).ok_or_else(|| empty(address))?;
-            if cell.owner != user.username && !user.admin {
-                return Err(Problem::forbidden(
-                    "Seul l'auteur de la case ou un modérateur peut la libérer.",
-                ));
-            }
+            owned_cell(data, address, user, "libérer")?;
             data.cells.remove(&address.0);
             Ok(())
         })
         .await?;
     tracing::info!(cell = %address, moderation = user.admin, "freed");
-    Ok(())
+    Ok(address)
+}
+
+/// Ce que FREE libererait, sans rien toucher : memes verifications que free_as.
+pub fn preview_free(
+    state: &AppState,
+    user: &CurrentUser,
+    raw: &str,
+) -> Result<CellDetail, Problem> {
+    let address = ram_address(raw)?;
+    let now = now_s();
+    let data = state.store.read();
+    let cell = data
+        .cells
+        .get(&address.0)
+        .filter(|cell| cell.expires_at_s > now)
+        .ok_or_else(|| empty(address))?;
+    check_owner(cell, user, "libérer")?;
+    Ok(ram_cell(address, cell, Some(user), now))
+}
+
+/// Modification au nom de `user` : memes regles de contenu que MALLOC.
+pub async fn edit_as(
+    state: &AppState,
+    user: &CurrentUser,
+    raw: &str,
+    edit: CellEdit,
+) -> Result<CellDetail, Problem> {
+    let address = ram_address(raw)?;
+    let title = edit
+        .title
+        .map(|t| clean_text("Titre", &t, TITLE_LEN))
+        .transpose()?;
+    let summary = edit
+        .summary
+        .map(|t| clean_text("Description", &t, SUMMARY_LEN))
+        .transpose()?;
+    let year = edit.year.map(museum_year).transpose()?;
+    if title.is_none() && summary.is_none() && year.is_none() && edit.room.is_none() {
+        return Err(Problem::bad_request(
+            "Rien à modifier : indiquez au moins un champ.",
+        ));
+    }
+    let now = now_s();
+    let cell = state
+        .store
+        .update(|data| {
+            data.sweep(now);
+            let cell = owned_cell(data, address, user, "modifier")?;
+            cell.title = title.unwrap_or_else(|| cell.title.clone());
+            cell.summary = summary.unwrap_or_else(|| cell.summary.clone());
+            cell.year = year.unwrap_or(cell.year);
+            cell.room = edit.room.unwrap_or(cell.room);
+            Ok(cell.clone())
+        })
+        .await?;
+    tracing::info!(cell = %address, moderation = user.admin, "edited");
+    Ok(ram_cell(address, &cell, Some(user), now))
 }
 
 /// FREE : DELETE /api/cells/{address}
