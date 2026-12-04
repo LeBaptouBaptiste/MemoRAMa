@@ -113,7 +113,7 @@ MemoRAMa/
 |     |-- routes/                   # pages (+layout.ts : ssr = false)
 |     `-- lib/                      # api.ts (client HTTP unique), logique pure + *.test.ts à côté
 |-- deploy/
-|  |-- caddy/Caddyfile             # reverse proxy sur Charon (copie manuelle, pas déployé par la CI)
+|  |-- caddy/Caddyfile              # reverse proxy sur Charon (copie manuelle, pas déployé par la CI)
 |  |-- deploy.sh                    # lancé par le runner : podman build, quadlets, restart, rollback
 |  `-- quadlet/                     # memorama.container, memorama.volume (quadlets --user)
 `-- .github/
