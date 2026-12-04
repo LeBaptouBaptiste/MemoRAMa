@@ -20,6 +20,16 @@ scripts/scan.sh              scan local de l'image (Trivy + Dockle), mêmes seui
 .github/workflows/deploy.yml merge sur main -> deploy.sh sur le runner auto-hébergé de phobos
 ```
 
+## Défis
+
+| Défi | Où le voir |
+|---|---|
+| **IA qu'à demander** | Serveur MCP sur `/mcp` : lister, chercher, lire, ajouter, modifier et supprimer (avec confirmation) les inventions. Voir [Brancher une IA](#brancher-une-ia-mcp). |
+| **curl-moi ça** | `curl <site>/0x1F` renvoie la fiche en texte, 80 colonnes, avec le dump hexa + ASCII de la case ; `curl <site>/` donne le sommaire. Même adresse que la page : `curl`, `wget` ou `Accept: text/plain` reçoivent le texte, un navigateur la page. |
+| **Développez façon TPS** | Workflow `appeler-tps-challenge.yml` tel que fourni, `main` protégée par le Quality Gate SonarCloud, couverture Vitest en LCOV (60 % exigés, plus de 95 % atteints), une petite PR par incrément et des commits réguliers. |
+| **dRAMe** | `ghcr.io/lebaptoubaptiste/memorama:main`, signée cosign : `FROM scratch` avec le seul binaire musl statique, 1,7 Mo à télécharger. `scripts/offline-test.sh` la lance sans réseau, en lecture seule, sans capability, et vérifie son budget de taille. |
+| **GreenSkill** | Skill Claude `/greenskill` et son rapport : voir [Sobriété](#sobriété-greenskill). |
+
 ## Licence
 
 [AGPL-3.0-only](./LICENSE). Toute version modifiée de l'app mise en ligne doit proposer son code source à ses
