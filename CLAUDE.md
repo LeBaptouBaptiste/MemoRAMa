@@ -103,7 +103,7 @@ MemoRAMa/
 |  |-- Cargo.toml, Cargo.lock, rust-toolchain.toml
 |  |-- src/main.rs                  # bind PORT, arrêt propre, sous-commande `healthcheck`
 |  |-- src/lib.rs                   # app() : Router (routes /health, /api/...)
-|  |-- src/static_files.rs          # front embarqué, fallback SPA sur index.html, 404 sous /api
+|  |-- src/static_files.rs          # front embarqué ; index.html en 200 pour / et les cases, en 404 ailleurs ; 404 sous /api
 |  |-- src/mcp.rs                   # serveur MCP (rmcp, Streamable HTTP sans session) sur /mcp
 |  |-- src/healthcheck.rs           # sonde HTTP (l'image scratch n'a ni curl ni wget)
 |  `-- tests/                       # tests d'intégration du Router

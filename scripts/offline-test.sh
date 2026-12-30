@@ -63,4 +63,12 @@ for path in / /0x1F /api/cells /api/cells/0x01; do
   fi
 done
 
+# Un 200 sur ces chemins attire les robots, meme si la reponse n'est que la page d'accueil
+for path in /.env /.git/config /wp-admin/ /admin; do
+  if "$ENGINE" exec "$NAME" /memorama healthcheck "$path"; then
+    echo "ECHEC : $path repond 200" >&2
+    exit 1
+  fi
+done
+
 echo "OK : front, API et ROM repondent sans reseau, en lecture seule et sans capability"
