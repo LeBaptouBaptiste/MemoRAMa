@@ -30,7 +30,7 @@ jobs:
       id-token: write          # cosign keyless
       security-events: write   # SARIF de l'audit de la CI
       actions: read            # audit de la CI, date de debut du run
-    uses: LeBaptouBaptiste/ContainerMaxxing/.github/workflows/container-ci.yml@0770f849bc6ecae29867936df8e5b1fb32b79d55 # v1.4.2
+    uses: ./.github/workflows/container-ci.yml
     with:
       image: ghcr.io/lebaptoubaptiste/memorama
       dockerfile: Containerfile
