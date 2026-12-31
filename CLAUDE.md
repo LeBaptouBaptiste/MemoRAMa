@@ -42,7 +42,7 @@ Branche de prod : `main` (protégée par le Quality Gate). **Une branche par PR*
 | Stockage | à venir (0.2.0) : fichier dans `DATA_DIR` (`/data`, volume `memorama-data`) |
 | Tests | `cargo test` (tests d'intégration du `Router` avec `tower::ServiceExt::oneshot`), Vitest + couverture v8 (LCOV) + `svelte-check` |
 | Image | `Containerfile` à la racine : node (build front) → rust alpine musl (tests + binaire statique) → `FROM scratch` (~2 Mo) |
-| CI | `ci.yml` = CI réutilisable du template **ContainerMaxxing** (`container-ci.yml`, épinglée par SHA) : build, Trivy (vulnérabilités + secrets), Dockle, SBOM, audit plumber ; sur `main` : publication GHCR signée cosign. `checks.yml` (PR) : fmt, clippy, tests, couverture, licences npm |
+| CI | `ci.yml` appelle `container-ci.yml`, copie de la CI réutilisable du template **ContainerMaxxing** sans le déploiement Azure : build, Trivy (vulnérabilités + secrets), Dockle, SBOM, audit plumber ; sur `main` : publication GHCR signée cosign. `checks.yml` (PR) : fmt, clippy, tests, couverture, licences npm |
 | Qualité | SonarCloud piloté **uniquement** par le workflow Toyota (`appeler-tps-challenge.yml`, copié tel quel depuis l'issue d'inscription, jamais modifié). Pas de `sonar-project.properties` : aucune exclusion autorisée. Leur CI lance le script `test` de `frontend/` avec couverture LCOV |
 | CD (merge) | runner auto-hébergé sur **phobos** (label `phobos`, utilisateur non-root) : build podman **en local** + quadlets `systemctl --user`. **Jamais de SSH depuis la CI.** |
 | Exposition | NPM sur **beacon** → `172.22.0.1:12046` → conteneur `:8080` (même origine pour le front, `/api` et `/health`) |
@@ -103,7 +103,7 @@ MemoRAMa/
 |  |-- Cargo.toml, Cargo.lock, rust-toolchain.toml
 |  |-- src/main.rs                  # bind PORT, arrêt propre, sous-commande `healthcheck`
 |  |-- src/lib.rs                   # app() : Router (routes /health, /api/...)
-|  |-- src/static_files.rs          # front embarqué, fallback SPA sur index.html, 404 sous /api
+|  |-- src/static_files.rs          # front embarqué ; index.html en 200 pour / et les cases, en 404 ailleurs ; 404 sous /api
 |  |-- src/mcp.rs                   # serveur MCP (rmcp, Streamable HTTP sans session) sur /mcp
 |  |-- src/healthcheck.rs           # sonde HTTP (l'image scratch n'a ni curl ni wget)
 |  `-- tests/                       # tests d'intégration du Router

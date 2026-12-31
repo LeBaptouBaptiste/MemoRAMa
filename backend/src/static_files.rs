@@ -7,7 +7,7 @@ use axum::{
 use flate2::read::GzDecoder;
 use rust_embed::{EmbeddedFile, RustEmbed};
 
-use crate::problem::Problem;
+use crate::{cells::address::Address, problem::Problem};
 
 // Front SvelteKit (adapter-static) compile dans le binaire.
 // allow_missing : `cargo test` doit tourner sans build du front.
@@ -64,19 +64,34 @@ fn gunzip(data: &[u8]) -> std::io::Result<Vec<u8>> {
     Ok(plain)
 }
 
+/// Pages du front : l'accueil et une case (`routes/[address]`).
+fn is_page(path: &str) -> bool {
+    path.is_empty() || Address::parse(path).is_some()
+}
+
 pub async fn serve(uri: Uri, headers: HeaderMap) -> Response {
     let path = uri.path().trim_start_matches('/');
     if path.starts_with("api/") {
         return StatusCode::NOT_FOUND.into_response();
     }
-    // Route client inconnue : la SPA gere elle-meme le chemin
-    match find(path).or_else(|| find(SPA_ENTRY)) {
-        Some(asset) => respond(asset, accepts_gzip(&headers)),
+    let client_gzip = accepts_gzip(&headers);
+    if let Some(asset) = find(path) {
+        return respond(StatusCode::OK, asset, client_gzip);
+    }
+    // Ailleurs, la SPA affiche son erreur, mais avec un 404 : un 200 sur /.env ou /wp-admin
+    // fait croire aux robots qu'ils ont trouve quelque chose, et ils insistent
+    let status = if is_page(path) {
+        StatusCode::OK
+    } else {
+        StatusCode::NOT_FOUND
+    };
+    match find(SPA_ENTRY) {
+        Some(entry) => respond(status, entry, client_gzip),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
-fn respond(asset: Asset, client_gzip: bool) -> Response {
+fn respond(status: StatusCode, asset: Asset, client_gzip: bool) -> Response {
     let mime = mime_guess::from_path(&asset.path).first_or_octet_stream();
     // Les fichiers de _app/immutable ont un hash dans le nom : cache long
     let cache = if asset.path.starts_with("_app/immutable/") {
@@ -90,14 +105,20 @@ fn respond(asset: Asset, client_gzip: bool) -> Response {
         (header::VARY, header::ACCEPT_ENCODING.as_str().to_owned()),
     ];
     if !asset.gzipped {
-        return (common, asset.file.data).into_response();
+        return (status, common, asset.file.data).into_response();
     }
     if client_gzip {
-        return (common, [(header::CONTENT_ENCODING, GZIP)], asset.file.data).into_response();
+        return (
+            status,
+            common,
+            [(header::CONTENT_ENCODING, GZIP)],
+            asset.file.data,
+        )
+            .into_response();
     }
     // Client sans gzip (rare) : on decompresse pour lui
     match gunzip(&asset.file.data) {
-        Ok(plain) => (common, plain).into_response(),
+        Ok(plain) => (status, common, plain).into_response(),
         Err(error) => Problem::internal(error).into_response(),
     }
 }
@@ -123,6 +144,16 @@ mod tests {
         assert!(!accepts_gzip(&encoding("gzip;q=0, br")));
         assert!(!accepts_gzip(&encoding("identity")));
         assert!(!accepts_gzip(&HeaderMap::new()));
+    }
+
+    #[test]
+    fn only_the_home_and_the_cells_are_pages() {
+        for path in ["", "0x00", "0x1F", "ff"] {
+            assert!(is_page(path), "{path}");
+        }
+        for path in [".env", ".git/config", "wp-admin/", "admin", "0x100"] {
+            assert!(!is_page(path), "{path}");
+        }
     }
 
     #[test]
